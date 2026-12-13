@@ -35,6 +35,7 @@ TEXT = {
         "snipers": ", {k} wallet{s} bought in the first second (snipers/bundle)",
         "sold": "📤 Creator already sold in the first 10 min ({x} SOL out).",
         "fund_busy": "🔗 Creator's wallet was funded from a high-volume wallet (exchange or service), so no link is drawn.",
+        "fund_hidden0": "🔗 Creator's wallet got no plain SOL transfer before launch: its funding source is hidden (swap, program or bridge).",
         "fund_sib": "{w}🔗 The wallet that funded this creator also funded {c} other creator{cs}: {t} token{ts}, {g} graduated.",
         "fund_chain": "{w}🔗 Creator's SOL came through {n} single-use wallet{ns} created {a} before launch{tail}",
         "tail_hidden": ", and the original source is hidden (not a plain transfer).",
@@ -64,6 +65,7 @@ TEXT = {
         "snipers": ", {kb} в первую секунду (снайперы/бандл)",
         "sold": "📤 Создатель уже продал в первые 10 мин (получил {x} SOL).",
         "fund_busy": "🔗 Кошелёк создателя пополнен с биржи или сервиса (очень много получателей), связи не определяем.",
+        "fund_hidden0": "🔗 На кошелёк создателя до запуска не было обычных переводов SOL: источник денег скрыт (обмен, программа или мост).",
         "fund_sib": "{w}🔗 Кошелёк, пополнивший создателя, пополнил ещё {cc}: {tt}, на биржу вышли {g}.",
         "fund_chain": "{w}🔗 SOL пришли к создателю через {nn}, созданных за {a} до запуска{tail}",
         "tail_hidden": ", исходный источник скрыт (не обычный перевод).",
@@ -147,6 +149,24 @@ def ago(minutes, lang="en"):
     return f"{m // 1440} {u[0]} {m % 1440 // 60} {u[1]}" if m % 1440 // 60 else f"{m // 1440} {u[0]}"
 
 
+def funding_line(f, lang="en"):
+    """One card line for funding.funder_facts output; ⚠️ exactly when Flag B (registered rules) is on."""
+    T = TEXT.get(lang, TEXT["en"])
+    w = "⚠️ " if f.get("flag_b") else ""
+    c, t, g = f.get("sib_creators", 0), f.get("sib_tokens", 0), f.get("sib_grad", 0)
+    sib = dict(c=c, cs="" if c == 1 else "s", t=t, ts="" if t == 1 else "s", g=g,
+               cc=plural(c, "создателя", "создателей", "создателей"), tt=plural(t, "токен", "токена", "токенов"))
+    n, o = f.get("chain", 0), f.get("origin")
+    if n:
+        tail = (T["tail_hidden"] if o == "hidden" else T["tail_busy"] if o == "busy"
+                else T["tail_hub"].format(**sib) if c else ".")
+        return T["fund_chain"].format(w=w, n=n, ns="" if n == 1 else "s", a=ago(max(1, f.get("chain_age_min") or 0), lang),
+                                      tail=tail, nn=plural(n, "одноразовый кошелёк", "одноразовых кошелька", "одноразовых кошельков"))
+    if o == "hidden": return w + T["fund_hidden0"]
+    if f.get("funder_busy"): return T["fund_busy"]
+    return T["fund_sib"].format(w=w, **sib)
+
+
 def render_card(f, lang="en", disclaimer=True):
     """facts dict (from Checker.facts) -> text in the chosen language."""
     T = TEXT.get(lang, TEXT["en"]); ru = lang == "ru"
@@ -154,26 +174,8 @@ def render_card(f, lang="en", disclaimer=True):
     lines = [f"🔎 {f['mint'][:6]}…{f['mint'][-4:]}", T["created"].format(m=ago(f["age_min"], lang))]
     if f.get("creator_kind"):
         lines.append(creator_line(f["creator_kind"], f["n_other"], f["g_other"], f["truncated"], lang, f.get("instant_other", 0)))
-    if f.get("chain"):
-        n, o = f["chain"], f.get("origin")
-        a = ago(max(1, f.get("chain_age_min") or 0), lang)
-        sib = dict(c=f.get("sib_creators", 0), cs="" if f.get("sib_creators", 0) == 1 else "s",
-                   t=f.get("sib_tokens", 0), ts="" if f.get("sib_tokens", 0) == 1 else "s", g=f.get("sib_grad", 0),
-                   cc=plural(f.get("sib_creators", 0), "создателя", "создателей", "создателей"),
-                   tt=plural(f.get("sib_tokens", 0), "токен", "токена", "токенов"))
-        tail = (T["tail_hidden"] if o == "hidden" else T["tail_busy"] if o == "busy"
-                else T["tail_hub"].format(**sib) if o == "hub" and f.get("sib_creators") else ".")
-        lines.append(T["fund_chain"].format(w="⚠️ " if n >= 2 or o == "hidden" or (o == "hub" and f.get("sib_tokens", 0) >= 5) else "",
-                                            n=n, ns="" if n == 1 else "s", a=a, tail=tail,
-                                            nn=plural(n, "одноразовый кошелёк", "одноразовых кошелька", "одноразовых кошельков")))
-    elif f.get("funder_busy"):
-        lines.append(T["fund_busy"])
-    elif f.get("sib_creators"):
-        c, t, g = f["sib_creators"], f["sib_tokens"], f["sib_grad"]
-        lines.append(T["fund_sib"].format(w="⚠️ " if t >= 5 and g == 0 else "", c=c, cs="" if c == 1 else "s",
-                                          t=t, ts="" if t == 1 else "s", g=g,
-                                          cc=plural(c, "создателя", "создателей", "создателей"),
-                                          tt=plural(t, "токен", "токена", "токенов")))
+    if f.get("chain") or f.get("cond_hidden") or f.get("funder_busy") or f.get("sib_creators"):
+        lines.append(funding_line(f, lang))
     if f.get("grad_min") is not None:
         lines.append(T["graduated"].format(m=ago(f["grad_min"], lang)))
         s = f.get("grad_secs")

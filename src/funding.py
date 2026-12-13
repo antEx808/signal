@@ -1,18 +1,31 @@
-"""Who funded a token creator's wallet, and what else that funder paid for.
+"""Funding chain of a token creator — the code behind Flag B.
 
-Serial launchers use a fresh wallet per token, so "new creator" says little on its own.
-The first SOL transfer into the creator's wallet names a funder; the funder's own outgoing transfers
-(last 48 h, what the free RPC keeps) name its other recipients; our own archive of pump.fun creations
-says which of those recipients launched tokens and how many of them graduated.
+Rules: research/PREREG_flags_2026-12.md (v1.2.1, registered 2026-12-13 23:47 UTC). The card and the Flag B
+collector both call `funder_facts`; the collector passes as_of = T (token creation), the card as_of = now.
+
+Definitions (from the registered rules):
+  fresh        first transaction < 24 h before as_of
+  funder       sender of the earliest plain SOL transfer (System Program `transfer`) into the wallet, <= as_of
+  single-use   in the 48 h before as_of, besides the next wallet down the chain, sent SOL to at most one other wallet
+  chain        from the creator, step to its funder while that funder is fresh and single-use, at most 3 steps;
+               top wallet = last wallet reached; chain length = steps taken
+  source       funder of the top wallet; if it sent SOL to > 200 wallets in 48 h it is an exchange/service
+Flag B = chain >= 2  OR  top wallet has no funder  OR  serial source (recipients launched >= 5 tokens before
+as_of, none graduated before as_of).
 """
-import json, os, threading, time
+import json, threading, time
 from pathlib import Path
 
-HIGH_VOLUME = 200          # a funder paying more wallets than this in 48 h is treated as an exchange/service
+HIGH_VOLUME = 200          # source paying more wallets than this in 48 h = exchange/service
+FRESH_H = 24
+MAX_HOPS = 3
+SERIAL_MIN_TOKENS = 5
+FIRST_TX_SCAN = 20         # earliest transactions of a wallet scanned for its first plain SOL transfer
+H48 = 48 * 3600
 
 
 def sol_transfers(tx):
-    """(source, destination, lamports) for every parsed SOL transfer in a jsonParsed tx (outer + inner)."""
+    """(source, destination, lamports) for every System Program SOL transfer in a jsonParsed tx (outer + inner)."""
     meta = tx.get("meta") or {}
     if meta.get("err") is not None: return
     msg = (tx.get("transaction") or {}).get("message") or {}
@@ -21,11 +34,26 @@ def sol_transfers(tx):
         if isinstance(grp, dict): ixs += [x for x in grp.get("instructions") or [] if isinstance(x, dict)]
     for ix in ixs:
         p = ix.get("parsed")
-        if isinstance(p, dict) and p.get("type") == "transfer":
-            info = p.get("info") or {}
-            lam = int(float(info.get("lamports") or 0))
-            if lam > 0 and isinstance(info.get("source"), str) and isinstance(info.get("destination"), str):
-                yield info["source"], info["destination"], lam
+        if not isinstance(p, dict) or p.get("type") != "transfer": continue
+        if ix.get("program") not in (None, "system"): continue          # SPL token transfers are not SOL
+        info = p.get("info") or {}
+        if "lamports" not in info: continue
+        lam = int(float(info.get("lamports") or 0))
+        if lam > 0 and isinstance(info.get("source"), str) and isinstance(info.get("destination"), str):
+            yield info["source"], info["destination"], lam
+
+
+def first_funder(h, wallet, as_of):
+    """Sender of the earliest plain SOL transfer into `wallet` with block time <= as_of, else None."""
+    for tx in h._gtfa_pages(wallet, None, as_of, "asc", FIRST_TX_SCAN):
+        for src, dst, _ in sol_transfers(tx):
+            if dst == wallet and src != wallet: return src
+    return None
+
+
+def first_ts(h, wallet):
+    tx = next(iter(h._gtfa_pages(wallet, None, None, "asc", 1)), None)
+    return int(tx.get("blockTime") or 0) if tx else None
 
 
 def funded_wallets(h, funder, since, until, cap=500):
@@ -39,11 +67,11 @@ def funded_wallets(h, funder, since, until, cap=500):
 
 
 class CreatorIndex:
-    """creator -> pump.fun mints, and the set of graduated mints, read from the archive (incrementally)."""
+    """creator -> {mint: launch ts}, and {mint: graduation ts}, read from our archive (incrementally)."""
 
     def __init__(self, root, days=7, clock=time.time):
         self.root, self.days, self.clock = Path(root), days, clock
-        self.by_creator, self.grads, self.offsets = {}, set(), {}
+        self.by_creator, self.grads, self.offsets = {}, {}, {}
         self.lock = threading.Lock()
 
     def _read_new(self, kind):
@@ -56,7 +84,7 @@ class CreatorIndex:
             off = self.offsets.get(str(f), 0)
             with open(f, "rb") as fh:
                 fh.seek(off); data = fh.read()
-            end = data.rfind(b"\n") + 1                 # only whole lines; a half-written last line waits
+            end = data.rfind(b"\n") + 1                 # whole lines only; a half-written last line waits
             self.offsets[str(f)] = off + end
             for line in data[:end].splitlines():
                 try: rows.append(json.loads(line))
@@ -67,64 +95,64 @@ class CreatorIndex:
         with self.lock:
             for r in self._read_new("creations"):
                 c, m = r.get("creator"), r.get("mint")
-                if c and m: self.by_creator.setdefault(c, set()).add(m)
+                if c and m: self.by_creator.setdefault(c, {})[m] = int(r.get("ts") or 0)
             for r in self._read_new("graduations"):
-                if r.get("mint"): self.grads.add(r["mint"])
+                if r.get("mint"): self.grads.setdefault(r["mint"], int(r.get("ts") or 0))
         return self
 
-    def tokens_of(self, wallet):
-        return self.by_creator.get(wallet, set())
+    def tokens_of(self, wallet, before=None, since=None):
+        """{mint: ts} launched by `wallet`, optionally with since <= ts < before."""
+        d = self.by_creator.get(wallet, {})
+        if before is None and since is None: return d
+        return {m: t for m, t in d.items() if (since is None or t >= since) and (before is None or t < before)}
+
+    def graduated(self, mint, before=None):
+        t = self.grads.get(mint)
+        return t is not None and (before is None or t < before)
 
     def __len__(self):
         return sum(len(v) for v in self.by_creator.values())
 
 
-FRESH_H = 24              # a wallet whose first transaction is younger than this counts as fresh
-MAX_HOPS = 3
+def funder_facts(h, index, creator, as_of, launched=None):
+    """Funding chain of `creator` using only data with block time <= as_of.
 
-
-def _first_ts(h, wallet):
-    tx = next(iter(h._gtfa_pages(wallet, None, None, "asc", 1)), None)
-    return int(tx.get("blockTime") or 0) if tx else None
-
-
-def funder_facts(h, index, creator, now, launched=None):
-    """Walk the funding chain up from the creator.
-
-    Serial launchers route SOL through one-off wallets: a fresh wallet that funded only this chain.
-    We climb while the funder is fresh and single-use (max MAX_HOPS), then look at where the money came from:
-      hub    - a wallet that funded several wallets; its recipients that launched tokens are reported
-      busy   - an exchange-like wallet (too many recipients): no link drawn
-      hidden - the wallet is fresh but no plain SOL transfer into it is visible (swap, program, bridge)
-      old    - the wallet is older than the RPC history: nothing more to see
-    Returns None when the creator has no visible funder at all.
+    Returns None when the creator wallet is not fresh at `launched` (or unknown): free RPC history does not reach
+    its real first funding. Otherwise a dict with the chain, the three Flag B conditions and diagnostics.
     """
-    first_c = _first_ts(h, creator)                   # only fresh creator wallets: for older ones the RPC history
-    if first_c is None or (launched or now) - first_c > FRESH_H * 3600:   # does not reach the real first funding
-        return None
-    w, chain, oldest = creator, 0, None
-    for _ in range(MAX_HOPS + 1):
-        f, _ts = h._find_first_funder(w, limit=20)
-        if not f:
-            if chain == 0: return None
-            first = _first_ts(h, w)
-            fresh = first is not None and now - first < FRESH_H * 3600
-            return {"chain": chain, "chain_age_min": oldest, "origin": "hidden" if fresh else "old"}
-        wallets, truncated = funded_wallets(h, f, now - 48 * 3600, now)
-        if truncated or len(wallets) > HIGH_VOLUME:
-            return {"chain": chain, "chain_age_min": oldest, "origin": "busy", "funder_busy": chain == 0}
-        others = wallets - {w}
-        first = _first_ts(h, f)
-        fresh = first is not None and now - first < FRESH_H * 3600
-        if len(others) <= 1 and fresh and chain < MAX_HOPS:      # a one-off hop: keep climbing
+    t0 = launched or as_of
+    first_c = first_ts(h, creator)
+    if first_c is None or t0 - first_c >= FRESH_H * 3600: return None
+    w, chain, oldest, source, child = creator, 0, None, None, None
+    while True:
+        f = first_funder(h, w, as_of)
+        if not f: break                                              # top wallet w has no funder
+        wallets, truncated = funded_wallets(h, f, as_of - H48, as_of)
+        busy = truncated or len(wallets) > HIGH_VOLUME
+        fts = first_ts(h, f)
+        fresh = fts is not None and as_of - fts < FRESH_H * 3600
+        single_use = not busy and len(wallets - {w}) <= 1
+        if fresh and single_use and chain < MAX_HOPS:
             chain += 1
-            age = max(0, ((launched or now) - first) // 60)    # minutes before the token launch
+            age = max(0, (t0 - fts) // 60)                           # minutes before launch
             oldest = age if oldest is None else max(oldest, age)
             w = f
             continue
-        sib = [x for x in wallets | {f} if x != creator and index.tokens_of(x)]
-        mints = set().union(*(index.tokens_of(x) for x in sib)) if sib else set()
-        return {"chain": chain, "chain_age_min": oldest, "origin": "hub", "funder_busy": False,
-                "sib_creators": len(sib), "sib_tokens": len(mints),
-                "sib_grad": sum(1 for m in mints if m in index.grads)}
-    return {"chain": chain, "chain_age_min": oldest, "origin": "hidden"}
+        source = {"wallet": f, "busy": busy, "recipients": wallets}
+        break
+    out = {"chain": chain, "chain_age_min": oldest, "top_has_funder": source is not None,
+           "origin": "hidden" if source is None else ("busy" if source["busy"] else "hub"),
+           "funder_busy": bool(source and source["busy"] and chain == 0)}
+    sib_tokens, sib_grad, sib_creators = 0, 0, 0
+    if source and not source["busy"]:
+        for r in source["recipients"]:
+            toks = index.tokens_of(r, before=t0)
+            if not toks: continue
+            sib_creators += 1 if r != creator else 0
+            sib_tokens += len(toks)
+            sib_grad += sum(1 for m in toks if index.graduated(m, before=t0))
+    out.update(sib_creators=sib_creators, sib_tokens=sib_tokens, sib_grad=sib_grad)
+    c1, c2 = chain >= 2, source is None
+    c3 = bool(source and not source["busy"] and sib_tokens >= SERIAL_MIN_TOKENS and sib_grad == 0)
+    out.update(cond_chain=c1, cond_hidden=c2, cond_serial=c3, flag_b=c1 or c2 or c3)
+    return out
