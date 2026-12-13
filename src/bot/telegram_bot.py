@@ -31,7 +31,7 @@ TEXT = {
         "buyers": "🛒 First 10 min: {n} buyer{s}",
         "dev_buy": ", creator bought {x:.2f} SOL at launch",
         "snipers": ", {k} wallet{s} bought in the first second (snipers/bundle)",
-        "sold": "📤 Creator already sold in the first 10 min (~{x:.2f} SOL out).",
+        "sold": "📤 Creator already sold in the first 10 min ({x} SOL out).",
     },
     "ru": {
         "disclaimer": "Это информация, а не совет. Метод SIGNAL проверяется, гипотезы не подтверждены.",
@@ -54,7 +54,7 @@ TEXT = {
         "buyers": "🛒 Первые 10 мин: {nb}",
         "dev_buy": ", создатель купил на старте {x:.2f} SOL",
         "snipers": ", {kb} в первую секунду (снайперы/бандл)",
-        "sold": "📤 Создатель уже продал в первые 10 мин (получил ~{x:.2f} SOL).",
+        "sold": "📤 Создатель уже продал в первые 10 мин (получил {x} SOL).",
     },
 }
 DISCLAIMER = TEXT["en"]["disclaimer"]
@@ -141,7 +141,7 @@ def render_card(f, lang="en", disclaimer=True):
                                           kb=plural(k, "кошелёк купил", "кошелька купили", "кошельков купили"))
         lines.append(line + ".")
     if f.get("dev_sold", 0) > 0:
-        lines.append(T["sold"].format(x=f["dev_sold"]))
+        x = f["dev_sold"]; lines.append(T["sold"].format(x="<0.01" if x < 0.01 else f"~{x:.2f}"))
     if disclaimer: lines += ["", T["disclaimer"]]
     return "\n".join(lines)
 

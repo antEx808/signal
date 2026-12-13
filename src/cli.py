@@ -44,7 +44,7 @@ def main(argv=None):
         from src.bot.telegram_bot import Checker, TelegramBot
         tg = os.environ.get("TELEGRAM_BOT_TOKEN")
         if not tg: sys.exit("Set TELEGRAM_BOT_TOKEN in the environment.")
-        TelegramBot(tg, Checker(_rpc(4), cfg, log=_log), log=_log).run_forever(); return 0
+        TelegramBot(tg, Checker(_rpc(4), cfg, log=_log, disclaimer=False), log=_log).run_forever(); return 0
     if a.cmd == "archive":
         from src.archive.collector import Archive, run_forever
         arc = Archive(a.dir, _rpc(5), cfg, log=lambda m: print(m, flush=True))

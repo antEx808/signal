@@ -4,6 +4,6 @@ __pycache__/
 .env
 *.env
 .annwn_env
-archive/
+/archive/
 *.jsonl
 creator_study.json
