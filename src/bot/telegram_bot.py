@@ -36,7 +36,7 @@ TEXT = {
         "sold": "📤 Creator already sold in the first 10 min ({x} SOL out).",
         "fund_busy": "🔗 Creator's wallet was funded from a high-volume wallet (exchange or service), so no link is drawn.",
         "fund_sib": "{w}🔗 The wallet that funded this creator also funded {c} other creator{cs}: {t} token{ts}, {g} graduated.",
-        "fund_chain": "{w}🔗 Creator's SOL came through {n} single-use wallet{ns} created {a} before{tail}",
+        "fund_chain": "{w}🔗 Creator's SOL came through {n} single-use wallet{ns} created {a} before launch{tail}",
         "tail_hidden": ", and the original source is hidden (not a plain transfer).",
         "tail_hub": "; the source also funded {c} other creator{cs}: {t} token{ts}, {g} graduated.",
         "tail_busy": "; the source is an exchange or service.",
@@ -65,7 +65,7 @@ TEXT = {
         "sold": "📤 Создатель уже продал в первые 10 мин (получил {x} SOL).",
         "fund_busy": "🔗 Кошелёк создателя пополнен с биржи или сервиса (очень много получателей), связи не определяем.",
         "fund_sib": "{w}🔗 Кошелёк, пополнивший создателя, пополнил ещё {cc}: {tt}, на биржу вышли {g}.",
-        "fund_chain": "{w}🔗 SOL пришли к создателю через {nn}, созданных за {a} до этого{tail}",
+        "fund_chain": "{w}🔗 SOL пришли к создателю через {nn}, созданных за {a} до запуска{tail}",
         "tail_hidden": ", исходный источник скрыт (не обычный перевод).",
         "tail_hub": "; источник пополнил ещё {cc}: {tt}, на биржу вышли {g}.",
         "tail_busy": "; источник — биржа или сервис.",
@@ -154,20 +154,6 @@ def render_card(f, lang="en", disclaimer=True):
     lines = [f"🔎 {f['mint'][:6]}…{f['mint'][-4:]}", T["created"].format(m=ago(f["age_min"], lang))]
     if f.get("creator_kind"):
         lines.append(creator_line(f["creator_kind"], f["n_other"], f["g_other"], f["truncated"], lang, f.get("instant_other", 0)))
-    if f.get("grad_min") is not None:
-        lines.append(T["graduated"].format(m=ago(f["grad_min"], lang)))
-        s = f.get("grad_secs")
-        if s is not None and 0 <= s <= 60:
-            lines.append(T["instant_same"] if s == 0 else T["instant"].format(s=s))
-    elif f.get("curve"):
-        lines.append(T["curve"].format(sol=f["curve"][0], p=f["curve"][1]))
-    if f.get("n_buyers"):
-        n, k = f["n_buyers"], f["snipers"]
-        line = T["buyers"].format(n=n, s="" if n == 1 else "s", nb=plural(n, "покупатель", "покупателя", "покупателей"))
-        if f["dev_buy"] > 0: line += T["dev_buy"].format(x=f["dev_buy"])
-        if k: line += T["snipers"].format(k=k, s="" if k == 1 else "s",
-                                          kb=plural(k, "кошелёк купил", "кошелька купили", "кошельков купили"))
-        lines.append(line + ".")
     if f.get("chain"):
         n, o = f["chain"], f.get("origin")
         a = ago(max(1, f.get("chain_age_min") or 0), lang)
@@ -188,6 +174,20 @@ def render_card(f, lang="en", disclaimer=True):
                                           t=t, ts="" if t == 1 else "s", g=g,
                                           cc=plural(c, "создателя", "создателей", "создателей"),
                                           tt=plural(t, "токен", "токена", "токенов")))
+    if f.get("grad_min") is not None:
+        lines.append(T["graduated"].format(m=ago(f["grad_min"], lang)))
+        s = f.get("grad_secs")
+        if s is not None and 0 <= s <= 60:
+            lines.append(T["instant_same"] if s == 0 else T["instant"].format(s=s))
+    elif f.get("curve"):
+        lines.append(T["curve"].format(sol=f["curve"][0], p=f["curve"][1]))
+    if f.get("n_buyers"):
+        n, k = f["n_buyers"], f["snipers"]
+        line = T["buyers"].format(n=n, s="" if n == 1 else "s", nb=plural(n, "покупатель", "покупателя", "покупателей"))
+        if f["dev_buy"] > 0: line += T["dev_buy"].format(x=f["dev_buy"])
+        if k: line += T["snipers"].format(k=k, s="" if k == 1 else "s",
+                                          kb=plural(k, "кошелёк купил", "кошелька купили", "кошельков купили"))
+        lines.append(line + ".")
     if f.get("dev_sold", 0) > 0:
         x = f["dev_sold"]; lines.append(T["sold"].format(x="<0.01" if x < 0.01 else f"~{x:.2f}"))
     if disclaimer: lines += ["", T["disclaimer"]]
@@ -231,7 +231,7 @@ class Checker:
                      truncated=len(ctxs) >= cap, instant_other=sum(1 for m in g if 0 <= self.grads[m] - made[m] <= 60))
         if creator and self.index is not None:          # who funded the creator, what else they funded
             try:
-                ff = funder_facts(self.h, self.index, creator, now)
+                ff = funder_facts(self.h, self.index, creator, now, created)
                 if ff: f.update(ff)
             except Exception as e:
                 self.log(f"funder check failed: {type(e).__name__}")

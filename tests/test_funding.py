@@ -82,9 +82,9 @@ def test_chain_of_single_use_wallets_with_hidden_origin(tmp_path):
     ff = funder_facts(h, idx, "C", now)
     assert ff == {"chain": 2, "chain_age_min": 40, "origin": "hidden"}
     card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
-    assert "⚠️ 🔗 Creator's SOL came through 2 single-use wallets created 40 min before, and the original source is hidden" in card
+    assert "⚠️ 🔗 Creator's SOL came through 2 single-use wallets created 40 min before launch, and the original source is hidden" in card
     ru = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "ru", False)
-    assert "через 2 одноразовых кошелька, созданных за 40 мин до этого, исходный источник скрыт" in ru
+    assert "через 2 одноразовых кошелька, созданных за 40 мин до запуска, исходный источник скрыт" in ru
 
 
 def test_chain_ends_at_hub_with_siblings(tmp_path):
@@ -96,4 +96,4 @@ def test_chain_ends_at_hub_with_siblings(tmp_path):
     ff = funder_facts(h, idx, "C", now)
     assert ff["chain"] == 1 and ff["origin"] == "hub" and ff["sib_creators"] == 1 and ff["sib_tokens"] == 6
     card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
-    assert "⚠️ 🔗 Creator's SOL came through 1 single-use wallet created 10 min before; the source also funded 1 other creator: 6 tokens, 0 graduated." in card
+    assert "⚠️ 🔗 Creator's SOL came through 1 single-use wallet created 10 min before launch; the source also funded 1 other creator: 6 tokens, 0 graduated." in card

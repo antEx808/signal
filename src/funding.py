@@ -88,7 +88,7 @@ def _first_ts(h, wallet):
     return int(tx.get("blockTime") or 0) if tx else None
 
 
-def funder_facts(h, index, creator, now):
+def funder_facts(h, index, creator, now, launched=None):
     """Walk the funding chain up from the creator.
 
     Serial launchers route SOL through one-off wallets: a fresh wallet that funded only this chain.
@@ -115,7 +115,7 @@ def funder_facts(h, index, creator, now):
         fresh = first is not None and now - first < FRESH_H * 3600
         if len(others) <= 1 and fresh and chain < MAX_HOPS:      # a one-off hop: keep climbing
             chain += 1
-            age = (now - first) // 60
+            age = max(0, ((launched or now) - first) // 60)    # minutes before the token launch
             oldest = age if oldest is None else max(oldest, age)
             w = f
             continue
