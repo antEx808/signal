@@ -52,3 +52,9 @@ def test_api_answer():
     assert st == 200 and obj["facts"]["mint"] == MINT and "card" in obj and json.dumps(obj, default=str)
     assert api_answer("mint=nope", "1.2.3.4", c, lim)[0] == 400
     assert api_answer("mint=" + MINT, "5.6.7.8", c, lim)[0] == 200 and c.n == 1   # cached
+
+
+def test_ignores_inline_cards():
+    now = {"t": 1000}; bot, sent = mk(Ok(), now)
+    bot.handle({"message": {"chat": {"id": 1, "type": "private"}, "message_id": 3, "text": "🔎 3VXLwV…pump", "via_bot": {"id": 42}, "from": {}}})
+    assert sent == []

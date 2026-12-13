@@ -257,6 +257,7 @@ class TelegramBot:
         if upd.get("inline_query"):
             self.handle_inline(upd["inline_query"]); return
         msg = upd.get("message") or {}
+        if msg.get("via_bot"): return                   # our own inline cards sent into a chat — nothing to answer
         chat = (msg.get("chat") or {}).get("id")
         text = msg.get("text") or ""
         if chat is None: return
