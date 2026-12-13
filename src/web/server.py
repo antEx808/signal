@@ -3,6 +3,7 @@ GET /            -> form
 GET /?mint=ADDR  -> form + card
 Limits: one check per IP every `per_ip_sec`, `daily_cap` checks a day in total, card cache per mint.
 Error details go to the server log only."""
+import json
 import html, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -78,6 +79,7 @@ HOW = {"en": ("How it works", [
     "📈 Curve: how much SOL is in the bonding curve and how close the token is to graduation.",
     "🛒 Early buyers: buyers in the first 10 minutes, the creator's own buy at launch, and wallets that bought in the very first second (snipers or bundles). 📤 shows that the creator already sold.",
     "Scope: tokens created in the last ~2 days. Data comes from a public Solana RPC and can lag by a minute.",
+    "Also in Telegram: @signal_check_sol_bot (works in groups with /check and inline: type @signal_check_sol_bot and an address in any chat). JSON API: /api/check?mint=<address>.",
     "What it doesn't do: no buy or sell advice, no price predictions, no trading. Cards show facts about the past, not forecasts. No account and no request logs."]),
        "ru": ("Как это работает", [
     "Вставьте адрес токена pump.fun. SIGNAL читает публичные транзакции Solana по токену и его создателю. Без подключения кошелька и регистрации.",
@@ -86,6 +88,7 @@ HOW = {"en": ("How it works", [
     "📈 Кривая: сколько SOL в кривой и сколько осталось до выхода на биржу.",
     "🛒 Ранние покупатели: покупатели за первые 10 минут, покупка создателя при запуске и кошельки, купившие в первую же секунду (снайперы или бандлы). 📤 — создатель уже продал.",
     "Охват: токены, созданные за последние ~2 дня. Данные из публичного RPC Solana, задержка до минуты.",
+    "Также в Telegram: @signal_check_sol_bot (в группах — командой /check, в любом чате — inline: наберите @signal_check_sol_bot и адрес). JSON API: /api/check?mint=<адрес>.",
     "Чего здесь нет: советов купить или продать, прогнозов цены, торговли. Карточка — факты о прошлом, не прогноз. Без аккаунтов и без логов запросов."])}
 
 
@@ -122,6 +125,27 @@ def answer(query, ip, checker, limits, log=print):
     return 200, render(mint, render_card(facts, lang, disclaimer=False), lang)
 
 
+API_NOTE = "Information, not advice. Public Solana data; tokens created in the last ~2 days."
+
+
+def api_answer(query, ip, checker, limits, log=print):
+    """GET /api/check?mint=... -> (status, dict). Same cache and limits as the page."""
+    q = parse_qs(query)
+    mint = find_mint((q.get("mint") or [""])[0].strip()[:100])
+    if not mint: return 400, {"error": "bad_mint", "message": "Pass ?mint=<pump.fun token address>."}
+    facts = limits.cached(mint)
+    if facts is None:
+        msg = limits.allow(ip)
+        if msg == "wait": return 429, {"error": "rate_limited", "message": "One check per 10 seconds per client."}
+        if msg == "cap": return 429, {"error": "daily_cap", "message": "Daily check limit reached."}
+        try:
+            facts = checker.facts(mint); limits.store(mint, facts)
+        except Exception as e:
+            log(f"api check failed {mint[:8]}: {type(e).__name__}")
+            return 502, {"error": "upstream", "message": "Couldn't check this token right now."}
+    return 200, {"mint": mint, "facts": facts, "card": render_card(facts, "en", disclaimer=False), "note": API_NOTE}
+
+
 def _client_ip(h):
     ip = h.client_address[0]
     if ip == "127.0.0.1":
@@ -138,6 +162,15 @@ def serve(checker, port=8080, log=print, grads_every=600):
     class H(BaseHTTPRequestHandler):
         def do_GET(self):
             u = urlparse(self.path)
+            if u.path == "/api/check":
+                with lock:
+                    status, obj = api_answer(u.query, _client_ip(self), checker, limits, log)
+                data = json.dumps(obj, ensure_ascii=False, default=str).encode("utf-8")
+                self.send_response(status)
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers(); self.wfile.write(data); return
             if u.path not in ("/", "/index.html"):
                 self.send_response(404); self.end_headers(); return
             with lock:

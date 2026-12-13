@@ -210,33 +210,71 @@ class TelegramBot:
         with urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode())
 
-    def send(self, chat_id, text):
-        self.http(self.base + "sendMessage", {"chat_id": chat_id, "text": text, "disable_web_page_preview": True})
+    def send(self, chat_id, text, reply_to=None):
+        p = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+        if reply_to: p["reply_parameters"] = {"message_id": reply_to, "allow_sending_without_reply": True}
+        self.http(self.base + "sendMessage", p)
+
+    def _card(self, mint, lang):
+        """Card text with a 60 s cache (inline queries repeat while the user types)."""
+        if not hasattr(self, "cache"): self.cache = {}
+        hit = self.cache.get((mint, lang)); now = self.clock()
+        if hit and now - hit[0] < 60: return hit[1]
+        card = self.checker.check(mint, lang); self.cache[(mint, lang)] = (now, card)
+        if len(self.cache) > 1000: self.cache.clear()
+        return card
+
+    def handle_inline(self, iq):
+        qid, q = iq.get("id"), iq.get("query") or ""
+        lang = "ru" if str((iq.get("from") or {}).get("language_code") or "").startswith("ru") else "en"
+        mint = find_mint(q); results = []
+        if mint:
+            user = (iq.get("from") or {}).get("id"); now = self.clock()
+            cached = getattr(self, "cache", {}).get((mint, lang))
+            if cached or now - self.last_by_chat.get(("inline", user), 0) >= 3:
+                self.last_by_chat[("inline", user)] = now
+                try:
+                    card = self._card(mint, lang)
+                    lines = card.split("\n")
+                    results = [{"type": "article", "id": mint[:60], "title": "SIGNAL check · " + mint[:6] + "…pump",
+                                "description": " ".join(lines[1:3])[:200],
+                                "input_message_content": {"message_text": card, "link_preview_options": {"is_disabled": True}}}]
+                except Exception as e:
+                    self.log(f"inline check failed {mint[:8]}: {type(e).__name__}")
+        self.http(self.base + "answerInlineQuery", {"inline_query_id": qid, "results": results, "cache_time": 60})
 
     def handle(self, upd):
+        if upd.get("inline_query"):
+            self.handle_inline(upd["inline_query"]); return
         msg = upd.get("message") or {}
         chat = (msg.get("chat") or {}).get("id")
         text = msg.get("text") or ""
         if chat is None: return
         lang = "ru" if str((msg.get("from") or {}).get("language_code") or "").startswith("ru") else "en"
         T = TEXT[lang]; help_text = T["help"] + "\n\n" + T["disclaimer"]
-        if text.startswith("/start") or text.startswith("/help"):
-            self.send(chat, help_text); return
+        group = (msg.get("chat") or {}).get("type") in ("group", "supergroup")
+        cmd = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
+        reply_to = msg.get("message_id") if group else None
+        if cmd in ("/start", "/help"):
+            self.send(chat, help_text, reply_to); return
         mint = find_mint(text)
         if not mint:
-            self.send(chat, ("Не вижу адреса токена. " if lang == "ru" else "No token address found. ") + help_text); return
+            if group and cmd != "/check": return                # in groups stay silent unless asked
+            self.send(chat, ("Не вижу адреса токена. " if lang == "ru" else "No token address found. ")
+                      + ("/check <адрес>" if lang == "ru" else "/check <address>") if group else
+                      ("Не вижу адреса токена. " if lang == "ru" else "No token address found. ") + help_text, reply_to); return
         now = self.clock()
         if now - self.last_by_chat.get(chat, 0) < self.per_chat_sec:
-            self.send(chat, "Подождите несколько секунд между проверками." if lang == "ru" else "Please wait a few seconds between checks."); return
+            self.send(chat, "Подождите несколько секунд между проверками." if lang == "ru" else "Please wait a few seconds between checks.", reply_to); return
         self.last_by_chat[chat] = now
         try:
-            self.send(chat, self.checker.check(mint, lang))
+            self.send(chat, self._card(mint, lang), reply_to)
         except Exception as e:                      # details only to the server log, never to the user
             self.log(f"check failed {mint[:8]}: {type(e).__name__}")
-            self.send(chat, "Не получилось проверить токен сейчас. Попробуйте через минуту." if lang == "ru" else "Couldn't check this token right now. Please try again in a minute.")
+            self.send(chat, "Не получилось проверить токен сейчас. Попробуйте через минуту." if lang == "ru" else "Couldn't check this token right now. Please try again in a minute.", reply_to)
 
     def poll_once(self, timeout=50):
-        p = {"timeout": timeout, "allowed_updates": ["message"]}
+        p = {"timeout": timeout, "allowed_updates": ["message", "inline_query"]}
         if self.offset is not None: p["offset"] = self.offset
         res = self.http(self.base + "getUpdates", p, timeout + 10)
         for upd in res.get("result") or []:

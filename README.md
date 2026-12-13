@@ -2,7 +2,7 @@
 
 Open tools for looking at pump.fun tokens on Solana through public on-chain data.
 
-**Live:** https://signalcheck.duckdns.org
+**Live:** https://signalcheck.duckdns.org · Telegram: [@signal_check_sol_bot](https://t.me/signal_check_sol_bot)
 
 > Information, not advice. SIGNAL's methods are still being tested; nothing here is a proven signal.
 
@@ -24,6 +24,14 @@ Wallet-selection logic (scoring and gates) is developed separately and is not pa
 - **Graduation:** whether the bonding curve is already filled; ⚡ flags tokens whose whole curve was bought within seconds of creation.
 - **Curve:** SOL in the curve and progress to graduation.
 - **Early buyers:** buyers in the first 10 minutes, the creator's own launch buy, first-second buyers (snipers or bundles), and whether the creator already sold.
+
+### Where it works
+
+- **Web:** https://signalcheck.duckdns.org
+- **Telegram, private chat:** send an address to [@signal_check_sol_bot](https://t.me/signal_check_sol_bot)
+- **Telegram groups:** add the bot, then `/check <address>` (the bot stays silent otherwise)
+- **Inline, any chat:** type `@signal_check_sol_bot <address>` and pick the card
+- **JSON API:** `GET https://signalcheck.duckdns.org/api/check?mint=<address>` → `{"mint", "facts", "card", "note"}`; one check per 10 s per client, CORS open
 
 All of it comes from public Solana transactions. No wallet connection, no account, no request logs.
 
