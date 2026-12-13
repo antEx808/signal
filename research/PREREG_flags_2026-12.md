@@ -1,6 +1,6 @@
 # Pre-registration: do SIGNAL's warning flags separate dead launches from the rest?
 
-Version 1.2 · status: **draft until merged into `main`**. The commit that merges this file into `main` is the
+Version 1.2.1 · status: **draft until merged into `main`**. The commit that merges this file into `main` is the
 registration time. Written before any outcome data for the test period exists.
 
 ## Change protocol
@@ -56,7 +56,9 @@ Look-ahead rule: funding transfers, sibling launches and sibling graduations dat
 ## Data
 
 The live card computes the funding chain on request for any eligible token a user checks. The **test** uses only
-the sampled tokens below, computed by the collector under the rules of this document; card results are not test data.
+the sampled tokens below, computed by the collector under the rules of this document; card results are not test data. The card and the
+collector share the same chain-computation code (`src/funding.py`); the collector runs it as of T, the card as of
+the moment of the request. The pilot exercises both paths.
 
 - Population: every pump.fun creation in our archive created **2026-12-15 00:00 – 2026-12-28 23:59 UTC**.
 - Outcome (single primary endpoint): **graduated within 48 h of T** (MigrateV2 by the pump.fun migration account,
@@ -74,8 +76,8 @@ the sampled tokens below, computed by the collector under the rules of this docu
   - If more than 5% of Flag B checks fail in any 1-hour window, that is a data-quality event and is reported.
     A failed check is retried up to 3 times within 24 hours of T (inside the RPC history window); if it still
     fails it is excluded and counted.
-  - If the RPC provider is unavailable for more than 6 hours, Flag B collection pauses and its sampling period is
-    extended by the lost time. No other provider is mixed in during the period.
+  - Tokens created during an RPC outage longer than 6 hours are excluded from the Flag B sample and counted; the
+    population window is not extended for an RPC outage. No other provider is mixed in during the period.
 
 ## Measures
 
