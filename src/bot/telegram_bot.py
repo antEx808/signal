@@ -7,6 +7,7 @@ from collections import Counter
 from urllib.request import Request, urlopen
 from src.catalog.build_catalog import discover_graduations
 from src.schemas import PoolSnapshot
+from src.funding import funder_facts
 
 MINT_RE = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}\b")
 CREATE_ENDINGS = ("Instruction: Create", "Instruction: CreateV2")
@@ -33,6 +34,8 @@ TEXT = {
         "dev_buy": ", creator bought {x:.2f} SOL at launch",
         "snipers": ", {k} wallet{s} bought in the first second (snipers/bundle)",
         "sold": "📤 Creator already sold in the first 10 min ({x} SOL out).",
+        "fund_busy": "🔗 Creator's wallet was funded from a high-volume wallet (exchange or service), so no link is drawn.",
+        "fund_sib": "{w}🔗 The wallet that funded this creator also funded {c} other creator{cs}: {t} token{ts}, {g} graduated.",
     },
     "ru": {
         "disclaimer": "Это информация, а не совет. Метод SIGNAL проверяется, гипотезы не подтверждены.",
@@ -56,6 +59,8 @@ TEXT = {
         "dev_buy": ", создатель купил на старте {x:.2f} SOL",
         "snipers": ", {kb} в первую секунду (снайперы/бандл)",
         "sold": "📤 Создатель уже продал в первые 10 мин (получил {x} SOL).",
+        "fund_busy": "🔗 Кошелёк создателя пополнен с биржи или сервиса (очень много получателей), связи не определяем.",
+        "fund_sib": "{w}🔗 Кошелёк, пополнивший создателя, пополнил ещё {cc}: {tt}, на биржу вышли {g}.",
     },
 }
 DISCLAIMER = TEXT["en"]["disclaimer"]
@@ -149,6 +154,14 @@ def render_card(f, lang="en", disclaimer=True):
         if k: line += T["snipers"].format(k=k, s="" if k == 1 else "s",
                                           kb=plural(k, "кошелёк купил", "кошелька купили", "кошельков купили"))
         lines.append(line + ".")
+    if f.get("funder_busy"):
+        lines.append(T["fund_busy"])
+    elif f.get("sib_creators"):
+        c, t, g = f["sib_creators"], f["sib_tokens"], f["sib_grad"]
+        lines.append(T["fund_sib"].format(w="⚠️ " if t >= 5 and g == 0 else "", c=c, cs="" if c == 1 else "s",
+                                          t=t, ts="" if t == 1 else "s", g=g,
+                                          cc=plural(c, "создателя", "создателей", "создателей"),
+                                          tt=plural(t, "токен", "токена", "токенов")))
     if f.get("dev_sold", 0) > 0:
         x = f["dev_sold"]; lines.append(T["sold"].format(x="<0.01" if x < 0.01 else f"~{x:.2f}"))
     if disclaimer: lines += ["", T["disclaimer"]]
@@ -156,8 +169,9 @@ def render_card(f, lang="en", disclaimer=True):
 
 
 class Checker:
-    def __init__(self, helius, cfg, clock=time.time, log=print, disclaimer=True):
+    def __init__(self, helius, cfg, clock=time.time, log=print, disclaimer=True, index=None):
         self.h, self.cfg, self.clock, self.log, self.disclaimer = helius, cfg, clock, log, disclaimer
+        self.index = index                              # funding.CreatorIndex over our archive, optional
         self.grads, self.grads_until = {}, None
 
     def refresh_grads(self):
@@ -167,6 +181,7 @@ class Checker:
         self.grads_until = now
         cut = now - 50 * 3600
         self.grads = {m: t for m, t in self.grads.items() if t >= cut}
+        if self.index is not None: self.index.refresh()
 
     def facts(self, mint):
         now = int(self.clock())
@@ -188,6 +203,12 @@ class Checker:
             g = [m for m in made if m in self.grads]
             f.update(creator_kind=classify_creator(len(made), len(g)), n_other=len(made), g_other=len(g),
                      truncated=len(ctxs) >= cap, instant_other=sum(1 for m in g if 0 <= self.grads[m] - made[m] <= 60))
+        if creator and self.index is not None:          # who funded the creator, what else they funded
+            try:
+                ff = funder_facts(self.h, self.index, creator, now)
+                if ff: f.update(ff)
+            except Exception as e:
+                self.log(f"funder check failed: {type(e).__name__}")
         if mint in self.grads:                          # curve progress
             f.update(grad_min=max(0, now - self.grads[mint]) // 60, grad_secs=self.grads[mint] - created)
         else:

@@ -23,6 +23,7 @@ Wallet-selection logic (scoring and gates) is developed separately and is not pa
 - **Creator:** how many other tokens the same wallet launched in the last 48 hours and how many graduated.
 - **Graduation:** whether the bonding curve is already filled; ⚡ flags tokens whose whole curve was bought within seconds of creation.
 - **Curve:** SOL in the curve and progress to graduation.
+- **Funding link:** who sent the first SOL to the creator's wallet, and how many other token creators that same wallet funded in the last 48 h (with their graduation count, from our own archive). Exchange-like funders are skipped.
 - **Early buyers:** buyers in the first 10 minutes, the creator's own launch buy, first-second buyers (snipers or bundles), and whether the creator already sold.
 
 ### Where it works

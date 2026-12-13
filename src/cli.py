@@ -22,6 +22,15 @@ def _log(m):
     print(time.strftime("%Y-%m-%d %H:%M:%S"), m, flush=True)
 
 
+def _index():
+    """Our pump.fun archive as a creator index (SIGNAL_ARCHIVE_DIR, default ./archive)."""
+    from src.funding import CreatorIndex
+    d = os.environ.get("SIGNAL_ARCHIVE_DIR", "archive")
+    idx = CreatorIndex(d).refresh()
+    _log(f"creator index: {len(idx)} tokens from {d}")
+    return idx
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="signal")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -39,12 +48,12 @@ def main(argv=None):
     if a.cmd == "web":
         from src.bot.telegram_bot import Checker
         from src.web.server import serve
-        serve(Checker(_rpc(4), cfg, log=_log, disclaimer=False), a.port, log=_log); return 0
+        serve(Checker(_rpc(4), cfg, log=_log, disclaimer=False, index=_index()), a.port, log=_log); return 0
     if a.cmd == "bot":
         from src.bot.telegram_bot import Checker, TelegramBot
         tg = os.environ.get("TELEGRAM_BOT_TOKEN")
         if not tg: sys.exit("Set TELEGRAM_BOT_TOKEN in the environment.")
-        TelegramBot(tg, Checker(_rpc(4), cfg, log=_log, disclaimer=False), log=_log).run_forever(); return 0
+        TelegramBot(tg, Checker(_rpc(4), cfg, log=_log, disclaimer=False, index=_index()), log=_log).run_forever(); return 0
     if a.cmd == "archive":
         from src.archive.collector import Archive, run_forever
         arc = Archive(a.dir, _rpc(5), cfg, log=lambda m: print(m, flush=True))
