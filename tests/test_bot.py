@@ -8,7 +8,7 @@ DEV, CURVE = "Dev11111111111111111111111111111111111111", "Curve1111111111111111
 
 def ctx(mint, creator, ts):
     return {"blockTime": ts, "transaction": {"signatures": ["c" + mint], "message": {"accountKeys": [{"pubkey": creator, "signer": True}]}},
-            "meta": {"logMessages": ["Program log: Instruction: CreateV2"], "postTokenBalances": [{"mint": mint, "owner": creator, "uiTokenAmount": {"uiAmount": 1.0}}]}}
+            "meta": {"logMessages": ["Program 6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P invoke [1]", "Program log: Instruction: CreateV2"], "postTokenBalances": [{"mint": mint, "owner": creator, "uiTokenAmount": {"uiAmount": 1.0}}]}}
 
 def trade_tx(ts, real_left, buyer="B"):
     return {"blockTime": ts, "transaction": {"message": {"accountKeys": [{"pubkey": buyer, "signer": True}]}},
@@ -112,3 +112,9 @@ def test_ago():
     from src.bot.telegram_bot import ago
     assert ago(5) == "5 min" and ago(523) == "8 h 43 min" and ago(120) == "2 h"
     assert ago(523, "ru") == "8 ч 43 мин" and ago(2000, "ru") == "1 д 9 ч" and ago(1440) == "1 d"
+
+
+def test_other_launchpad_create_is_not_pump():
+    from src.bot.telegram_bot import _is_create
+    other = {"meta": {"logMessages": ["Program SomeOtherLaunchpad111 invoke [1]", "Program log: Instruction: Create"]}}
+    assert not _is_create(other)

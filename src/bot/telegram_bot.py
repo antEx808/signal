@@ -79,8 +79,14 @@ def find_mint(text):
     return None
 
 
+PUMP_PROGRAM = "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P"
+
+
 def _is_create(tx):
-    return any(l.rstrip().endswith(CREATE_ENDINGS) for l in (tx.get("meta") or {}).get("logMessages") or [])
+    """pump.fun Create/CreateV2 only: other launchpads also log "Instruction: Create"."""
+    logs = (tx.get("meta") or {}).get("logMessages") or []
+    return (any(l.rstrip().endswith(CREATE_ENDINGS) for l in logs)
+            and any(PUMP_PROGRAM in l for l in logs))
 
 
 def _is_v2(tx):
@@ -213,7 +219,8 @@ class Checker:
             f.update(grad_min=max(0, now - self.grads[mint]) // 60, grad_secs=self.grads[mint] - created)
         else:
             st = curve_state(self.h, list(self.h._gtfa_pages(mint, None, None, "desc", 20)), mint, v2)
-            if st: f["curve"] = [round(st[0], 2), st[1]]
+            if st and 0 <= st[0] <= 120 and 0 <= st[1] <= 1:   # a real pump.fun curve graduates near 85 SOL
+                f["curve"] = [round(st[0], 2), st[1]]
         pool = PoolSnapshot(mint, mint, created, False, False, 0.0, 0.0, 0.0, 0.0, 0.0)
         trades = self.h.get_pool_early_trades(pool, 100, 600)
         buys = [t for t in trades if t.side == "buy" and t.token_delta > 0]
