@@ -48,7 +48,7 @@ def test_funder_facts_siblings_and_card(tmp_path):
     idx = make_index(tmp_path, rows, ["s6pump"])
     h = H({"C": "F"}, {"F": [tx("F", "C"), tx("F", "S1"), tx("F", "S2"), tx("F", "Nobody")]})
     ff = funder_facts(h, idx, "C", 10**6)
-    assert ff == {"funder_busy": False, "sib_creators": 2, "sib_tokens": 7, "sib_grad": 1}
+    assert {k: ff[k] for k in ("funder_busy", "sib_creators", "sib_tokens", "sib_grad", "chain", "origin")} == {"funder_busy": False, "sib_creators": 2, "sib_tokens": 7, "sib_grad": 1, "chain": 0, "origin": "hub"}
     base = {"mint": "X" * 40 + "pump", "age_min": 3}
     assert "also funded 2 other creators: 7 tokens, 1 graduated" in render_card({**base, **ff}, "en", False)
     ff0 = dict(ff, sib_grad=0)
@@ -59,6 +59,41 @@ def test_funder_facts_siblings_and_card(tmp_path):
 def test_funder_busy_and_unknown(tmp_path):
     idx = make_index(tmp_path, [], [])
     busy = H({"C": "EX"}, {"EX": [tx("EX", f"w{i}") for i in range(250)]})
-    assert funder_facts(busy, idx, "C", 10**6) == {"funder_busy": True}
+    assert funder_facts(busy, idx, "C", 10**6)["funder_busy"] is True
     assert funder_facts(H({}, {}), idx, "C", 10**6) is None
     assert "exchange or service" in render_card({"mint": "X" * 40 + "pump", "age_min": 1, "funder_busy": True}, "en", False)
+
+
+class HC(H):
+    """H plus wallet ages: first_ts[w] = blockTime of w's first tx."""
+    def __init__(self, funder_of, outgoing, first_ts):
+        super().__init__(funder_of, outgoing); self.first = first_ts
+    def _gtfa_pages(self, a, since, until, sort, cap):
+        if since is None and sort == "asc" and cap == 1:
+            return iter([{"blockTime": self.first[a]}] if a in self.first else [])
+        return super()._gtfa_pages(a, since, until, sort, cap)
+
+
+def test_chain_of_single_use_wallets_with_hidden_origin(tmp_path):
+    idx = make_index(tmp_path, [{"mint": "me_pump", "creator": "C"}], [])
+    now = 10**6
+    h = HC({"C": "H1", "H1": "H2"}, {"H1": [tx("H1", "C")], "H2": [tx("H2", "H1")]},
+           {"H1": now - 1800, "H2": now - 2400})
+    ff = funder_facts(h, idx, "C", now)
+    assert ff == {"chain": 2, "chain_age_min": 40, "origin": "hidden"}
+    card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
+    assert "⚠️ 🔗 Creator's SOL came through 2 single-use wallets created 40 min before, and the original source is hidden" in card
+    ru = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "ru", False)
+    assert "через 2 одноразовых кошелька, созданных за 40 мин до этого, исходный источник скрыт" in ru
+
+
+def test_chain_ends_at_hub_with_siblings(tmp_path):
+    rows = [{"mint": f"s{i}pump", "creator": "S1"} for i in range(6)]
+    idx = make_index(tmp_path, rows, [])
+    now = 10**6
+    h = HC({"C": "H1", "H1": "HUB"}, {"H1": [tx("H1", "C")], "HUB": [tx("HUB", "H1"), tx("HUB", "S1"), tx("HUB", "Z")]},
+           {"H1": now - 600, "HUB": now - 86400 * 3})
+    ff = funder_facts(h, idx, "C", now)
+    assert ff["chain"] == 1 and ff["origin"] == "hub" and ff["sib_creators"] == 1 and ff["sib_tokens"] == 6
+    card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
+    assert "⚠️ 🔗 Creator's SOL came through 1 single-use wallet created 10 min before; the source also funded 1 other creator: 6 tokens, 0 graduated." in card
