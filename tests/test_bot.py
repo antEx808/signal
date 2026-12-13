@@ -106,3 +106,9 @@ def test_bot_handles_help_ratelimit_and_hides_errors():
     updates = {"result": [{"update_id": 7, "message": {"chat": {"id": 2}, "text": "hi"}}]}
     bot2 = TelegramBot("T", Boom(), http=lambda url, p, *a: updates if url.endswith("getUpdates") else sent.append((url, p)) or {}, clock=lambda: 0, log=lambda m: None)
     bot2.poll_once(); assert bot2.offset == 8
+
+
+def test_ago():
+    from src.bot.telegram_bot import ago
+    assert ago(5) == "5 min" and ago(523) == "8 h 43 min" and ago(120) == "2 h"
+    assert ago(523, "ru") == "8 ч 43 мин" and ago(2000, "ru") == "1 д 9 ч" and ago(1440) == "1 d"

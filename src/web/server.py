@@ -3,14 +3,14 @@ GET /            -> form
 GET /?mint=ADDR  -> form + card
 Limits: one check per IP every `per_ip_sec`, `daily_cap` checks a day in total, card cache per mint.
 Error details go to the server log only."""
-import json
+import json, os
 import html, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from src.bot.telegram_bot import TEXT, find_mint, render_card
 
 PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>SIGNAL check</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>SIGNAL check</title><link rel="icon" href="/icon.png">
 <style>
 :root{{--bg:#0f1115;--card:#181b22;--fg:#e8e8ea;--mut:#9aa0aa;--acc:#7cc4ff;--bd:#2a2f3a}}
 @media (prefers-color-scheme: light){{:root{{--bg:#f6f7f9;--card:#fff;--fg:#15171c;--mut:#5b6270;--acc:#0a66c2;--bd:#dde1e7}}}}
@@ -146,6 +146,12 @@ def api_answer(query, ip, checker, limits, log=print):
     return 200, {"mint": mint, "facts": facts, "card": render_card(facts, "en", disclaimer=False), "note": API_NOTE}
 
 
+try:
+    ICON = open(os.path.join(os.path.dirname(__file__), "icon.png"), "rb").read()
+except OSError:
+    ICON = b""
+
+
 def _client_ip(h):
     ip = h.client_address[0]
     if ip == "127.0.0.1":
@@ -169,6 +175,13 @@ def serve(checker, port=8080, log=print, grads_every=600):
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
                 self.send_header("Access-Control-Allow-Origin", "*")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers(); self.wfile.write(data); return
+            if u.path in ("/icon.png", "/favicon.ico"):
+                data = ICON
+                self.send_response(200 if data else 404)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Cache-Control", "public, max-age=86400")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers(); self.wfile.write(data); return
             if u.path not in ("/", "/index.html"):

@@ -1,6 +1,7 @@
 """SIGNAL check — Telegram bot (MVP, 2026-12-12). Send a pump.fun token address, get a short card:
 creator history (48 h), bonding-curve progress, early buyers. Information only, never advice.
 Secrets only via env: TELEGRAM_BOT_TOKEN, SHYFT_API_KEY. Error texts are never sent to users (may hold URLs)."""
+import os
 import json, re, time
 from collections import Counter
 from urllib.request import Request, urlopen
@@ -15,14 +16,14 @@ TEXT = {
         "help": "Send a pump.fun token address — I'll show its creator's last 48 hours, its progress to graduation "
                 "and its early buyers.",
         "not_found": "Couldn't find this token's creation. Is it a pump.fun token created in the last ~2 days?",
-        "created": "Created {m} min ago.",
+        "created": "Created {m} ago.",
         "new": "👤 Creator: no other tokens in the last 48 h (first launch).",
         "serial_fail": "⚠️ Creator: {pre}{n} other tokens in 48 h, none graduated.\n   Tokens from such creators "
                        "graduate ~0.9% of the time vs ~2.6% on average (1-day observation, being re-tested).",
         "proven": "👤 Creator: {pre}{n} other tokens in 48 h, {g} graduated.",
         "proven_instant": "   {i} of those {g} graduated within a minute of creation — looks like serial self-buyouts.",
         "other": "👤 Creator: {pre}{n} other tokens in 48 h, none graduated.",
-        "graduated": "🎓 Already graduated ({m} min ago).",
+        "graduated": "🎓 Already graduated ({m} ago).",
         "instant_same": "⚡ Graduated in the same second it was created — the whole curve was bought instantly "
                         "(creator or linked wallets). A regular buyer never had a chance.",
         "instant": "⚡ Graduated {s} s after creation — the whole curve was bought instantly "
@@ -38,14 +39,14 @@ TEXT = {
         "help": "Пришлите адрес токена pump.fun — покажу историю его создателя за 48 часов, "
                 "прогресс до выхода на биржу и ранних покупателей.",
         "not_found": "Не нашёл создание этого токена. Это точно токен pump.fun, созданный за последние ~2 дня?",
-        "created": "Создан {m} мин назад.",
+        "created": "Создан {m} назад.",
         "new": "👤 Создатель: других токенов за 48 ч нет (первый запуск).",
         "serial_fail": "⚠️ Создатель: за 48 ч ещё {pre}{nt}, ни один не вышел на биржу.\n   У таких создателей до биржи "
                        "доходит ~0,9% токенов против ~2,6% в среднем (наблюдение за 1 день, перепроверяется).",
         "proven": "👤 Создатель: за 48 ч ещё {pre}{nt}, на биржу вышли {g}.",
         "proven_instant": "   Из них {i} вышли на биржу в первую минуту — похоже на серийные выкупы собственных токенов.",
         "other": "👤 Создатель: за 48 ч ещё {pre}{nt}, на биржу не выходил ни один.",
-        "graduated": "🎓 Уже вышел на биржу ({m} мин назад).",
+        "graduated": "🎓 Уже вышел на биржу ({m} назад).",
         "instant_same": "⚡ Вышел на биржу в ту же секунду, что и создан — кривую выкупили сразу "
                         "(создатель или связанные кошельки). Обычный покупатель туда не успевал.",
         "instant": "⚡ Выход на биржу через {s} с после создания — кривую выкупили сразу "
@@ -119,15 +120,23 @@ def creator_line(kind, n_other, g_other, truncated, lang="en", instant=0):
     return line
 
 
+def ago(minutes, lang="en"):
+    """523 -> '8 h 43 min' / '8 ч 43 мин'; 2000 -> '1 d 9 h'."""
+    m = int(minutes); u = ("д", "ч", "мин") if lang == "ru" else ("d", "h", "min")
+    if m < 60: return f"{m} {u[2]}"
+    if m < 1440: return f"{m // 60} {u[1]} {m % 60} {u[2]}" if m % 60 else f"{m // 60} {u[1]}"
+    return f"{m // 1440} {u[0]} {m % 1440 // 60} {u[1]}" if m % 1440 // 60 else f"{m // 1440} {u[0]}"
+
+
 def render_card(f, lang="en", disclaimer=True):
     """facts dict (from Checker.facts) -> text in the chosen language."""
     T = TEXT.get(lang, TEXT["en"]); ru = lang == "ru"
     if f.get("not_found"): return T["not_found"]
-    lines = [f"🔎 {f['mint'][:6]}…{f['mint'][-4:]}", T["created"].format(m=f["age_min"])]
+    lines = [f"🔎 {f['mint'][:6]}…{f['mint'][-4:]}", T["created"].format(m=ago(f["age_min"], lang))]
     if f.get("creator_kind"):
         lines.append(creator_line(f["creator_kind"], f["n_other"], f["g_other"], f["truncated"], lang, f.get("instant_other", 0)))
     if f.get("grad_min") is not None:
-        lines.append(T["graduated"].format(m=f["grad_min"]))
+        lines.append(T["graduated"].format(m=ago(f["grad_min"], lang)))
         s = f.get("grad_secs")
         if s is not None and 0 <= s <= 60:
             lines.append(T["instant_same"] if s == 0 else T["instant"].format(s=s))
@@ -238,6 +247,7 @@ class TelegramBot:
                     lines = card.split("\n")
                     results = [{"type": "article", "id": mint[:60], "title": "SIGNAL check · " + mint[:6] + "…pump",
                                 "description": " ".join(lines[1:3])[:200],
+                                "thumbnail_url": os.environ.get("SIGNAL_PUBLIC_URL", "https://signalcheck.duckdns.org") + "/icon.png",
                                 "input_message_content": {"message_text": card, "link_preview_options": {"is_disabled": True}}}]
                 except Exception as e:
                     self.log(f"inline check failed {mint[:8]}: {type(e).__name__}")
