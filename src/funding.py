@@ -99,6 +99,9 @@ def funder_facts(h, index, creator, now, launched=None):
       old    - the wallet is older than the RPC history: nothing more to see
     Returns None when the creator has no visible funder at all.
     """
+    first_c = _first_ts(h, creator)                   # only fresh creator wallets: for older ones the RPC history
+    if first_c is None or (launched or now) - first_c > FRESH_H * 3600:   # does not reach the real first funding
+        return None
     w, chain, oldest = creator, 0, None
     for _ in range(MAX_HOPS + 1):
         f, _ts = h._find_first_funder(w, limit=20)

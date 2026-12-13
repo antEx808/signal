@@ -229,7 +229,7 @@ class Checker:
             g = [m for m in made if m in self.grads]
             f.update(creator_kind=classify_creator(len(made), len(g)), n_other=len(made), g_other=len(g),
                      truncated=len(ctxs) >= cap, instant_other=sum(1 for m in g if 0 <= self.grads[m] - made[m] <= 60))
-        if creator and self.index is not None:          # who funded the creator, what else they funded
+        if creator and self.index is not None and f.get("n_other", 0) <= 2:   # funding chain: fresh, near-new creators only
             try:
                 ff = funder_facts(self.h, self.index, creator, now, created)
                 if ff: f.update(ff)

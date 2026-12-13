@@ -16,6 +16,16 @@ class H:
     def _gtfa_pages(self, a, since, until, sort, cap): return iter(self.outgoing.get(a, [])[:cap])
 
 
+class HC(H):
+    """H plus wallet ages: first_ts[w] = blockTime of w's first tx."""
+    def __init__(self, funder_of, outgoing, first_ts):
+        super().__init__(funder_of, outgoing); self.first = first_ts
+    def _gtfa_pages(self, a, since, until, sort, cap):
+        if since is None and sort == "asc" and cap == 1:
+            return iter([{"blockTime": self.first[a]}] if a in self.first else [])
+        return super()._gtfa_pages(a, since, until, sort, cap)
+
+
 def make_index(tmp_path, rows, grads):
     (tmp_path / "creations").mkdir(); (tmp_path / "graduations").mkdir()
     import time
@@ -46,7 +56,7 @@ def test_index_incremental_and_half_lines(tmp_path):
 def test_funder_facts_siblings_and_card(tmp_path):
     rows = [{"mint": f"s{i}pump", "creator": "S1" if i < 4 else "S2"} for i in range(7)] + [{"mint": "me_pump", "creator": "C"}]
     idx = make_index(tmp_path, rows, ["s6pump"])
-    h = H({"C": "F"}, {"F": [tx("F", "C"), tx("F", "S1"), tx("F", "S2"), tx("F", "Nobody")]})
+    h = HC({"C": "F"}, {"F": [tx("F", "C"), tx("F", "S1"), tx("F", "S2"), tx("F", "Nobody")]}, {"C": 10**6 - 60, "F": 1})
     ff = funder_facts(h, idx, "C", 10**6)
     assert {k: ff[k] for k in ("funder_busy", "sib_creators", "sib_tokens", "sib_grad", "chain", "origin")} == {"funder_busy": False, "sib_creators": 2, "sib_tokens": 7, "sib_grad": 1, "chain": 0, "origin": "hub"}
     base = {"mint": "X" * 40 + "pump", "age_min": 3}
@@ -58,27 +68,17 @@ def test_funder_facts_siblings_and_card(tmp_path):
 
 def test_funder_busy_and_unknown(tmp_path):
     idx = make_index(tmp_path, [], [])
-    busy = H({"C": "EX"}, {"EX": [tx("EX", f"w{i}") for i in range(250)]})
+    busy = HC({"C": "EX"}, {"EX": [tx("EX", f"w{i}") for i in range(250)]}, {"C": 10**6 - 60})
     assert funder_facts(busy, idx, "C", 10**6)["funder_busy"] is True
     assert funder_facts(H({}, {}), idx, "C", 10**6) is None
     assert "exchange or service" in render_card({"mint": "X" * 40 + "pump", "age_min": 1, "funder_busy": True}, "en", False)
-
-
-class HC(H):
-    """H plus wallet ages: first_ts[w] = blockTime of w's first tx."""
-    def __init__(self, funder_of, outgoing, first_ts):
-        super().__init__(funder_of, outgoing); self.first = first_ts
-    def _gtfa_pages(self, a, since, until, sort, cap):
-        if since is None and sort == "asc" and cap == 1:
-            return iter([{"blockTime": self.first[a]}] if a in self.first else [])
-        return super()._gtfa_pages(a, since, until, sort, cap)
 
 
 def test_chain_of_single_use_wallets_with_hidden_origin(tmp_path):
     idx = make_index(tmp_path, [{"mint": "me_pump", "creator": "C"}], [])
     now = 10**6
     h = HC({"C": "H1", "H1": "H2"}, {"H1": [tx("H1", "C")], "H2": [tx("H2", "H1")]},
-           {"H1": now - 1800, "H2": now - 2400})
+           {"C": now - 60, "H1": now - 1800, "H2": now - 2400})
     ff = funder_facts(h, idx, "C", now)
     assert ff == {"chain": 2, "chain_age_min": 40, "origin": "hidden"}
     card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
@@ -92,8 +92,14 @@ def test_chain_ends_at_hub_with_siblings(tmp_path):
     idx = make_index(tmp_path, rows, [])
     now = 10**6
     h = HC({"C": "H1", "H1": "HUB"}, {"H1": [tx("H1", "C")], "HUB": [tx("HUB", "H1"), tx("HUB", "S1"), tx("HUB", "Z")]},
-           {"H1": now - 600, "HUB": now - 86400 * 3})
+           {"C": now - 60, "H1": now - 600, "HUB": now - 86400 * 3})
     ff = funder_facts(h, idx, "C", now)
     assert ff["chain"] == 1 and ff["origin"] == "hub" and ff["sib_creators"] == 1 and ff["sib_tokens"] == 6
     card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
     assert "⚠️ 🔗 Creator's SOL came through 1 single-use wallet created 10 min before launch; the source also funded 1 other creator: 6 tokens, 0 graduated." in card
+
+
+def test_old_creator_wallet_is_skipped(tmp_path):
+    idx = make_index(tmp_path, [], [])
+    h = HC({"C": "F"}, {"F": [tx("F", "C")]}, {"C": 10**6 - 3 * 86400})
+    assert funder_facts(h, idx, "C", 10**6) is None
