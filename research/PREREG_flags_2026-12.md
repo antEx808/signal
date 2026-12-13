@@ -1,67 +1,101 @@
 # Pre-registration: do SIGNAL's warning flags separate dead launches from the rest?
 
-Status: **draft, written before any outcome data for the test period exists.**
-Committed to this repository before the test period starts; the commit time is the registration time.
-Nothing below may be changed after that commit. Any later change is a new, separately dated document.
+Version 1.0 · status: **draft until merged into `main`**. The commit that merges this file into `main` is the
+registration time. Written before any outcome data for the test period exists.
+
+## Change protocol
+
+- After registration this file is never edited. Any change to the rules is a **new, separately dated amendment
+  file** (`PREREG_flags_2026-12_amendment_N.md`) with its reason, committed before the data it affects is read.
+- A bug in the *code* found by the pilot is fixed in code; the rules stay as written. Every such fix is listed in
+  the final report with its commit.
+- Changes to the sampling rate are allowed only before 2026-12-15 00:00 UTC and only by amendment.
 
 ## Question
 
-pump.fun tokens rarely graduate (≈2–3%). SIGNAL shows two warnings on its token card.
-Do tokens carrying a warning graduate much less often than tokens without it, and how many graduates would a
-trader skip by ignoring warned tokens?
+pump.fun tokens rarely graduate (≈2–3%). SIGNAL shows two warnings on its token card. At the moment a token is
+created, do tokens carrying a warning graduate much less often than tokens without it, and how many future
+graduates would a trader skip by ignoring warned tokens?
 
-## Flags (exactly as the card computes them)
+## Decision point
 
-**Flag A — serial creator.** At the moment the token is created, its creator had launched **≥ 3 other tokens in
-the previous 48 hours and none of them graduated** (card group `serial_fail`). Computed only from data dated
-before the token's creation (our archive), so there is no look-ahead.
+**T = the block time of the token's pump.fun Create/CreateV2 transaction.** Both flags use only information whose
+block time is **≤ T**. Card facts from the first 10 minutes (early buyers, first-second buyers, creator selling)
+are not part of this test.
 
-**Flag B — hidden funding.** Computed only for tokens whose creator had **≤ 2 other tokens** in the previous 48 h
-and whose wallet is younger than 24 h at launch (the cases where the card runs the funding check).
-Flag B is on when the card would show ⚠️ on the 🔗 line:
-- SOL reached the creator through **≥ 2 single-use fresh wallets**, or
-- the original source is **hidden** (no plain SOL transfer visible into the top fresh wallet), or
-- the source wallet also funded creators with **≥ 5 tokens and 0 graduated**.
+## Flags
+
+**Flag A — serial creator.** In the 48 h before T, the creator launched **≥ 3 other pump.fun tokens** and **none**
+of them graduated **before T** (archive data only).
+
+**Flag B — hidden funding.** Eligible tokens: the creator launched **≤ 2** other tokens in the 48 h before T, and
+the creator wallet's first transaction is **< 24 h before T**. Flag B is on when, using only transactions with
+block time ≤ T:
+- SOL reached the creator through **≥ 2 single-use fresh wallets** (a wallet is single-use if, in the 48 h before
+  T, it sent SOL to at most one other wallet; fresh if its first transaction is < 24 h before T), or
+- the original source is **hidden**: the top fresh wallet has no plain SOL transfer into it, or
+- the source wallet, in the 48 h before T, funded creators whose tokens launched before T number **≥ 5** with
+  **0** graduated before T.
+
+Look-ahead rule: funding transfers, sibling launches and sibling graduations dated after T are ignored.
 
 ## Data
 
-- Population: every pump.fun creation in our archive (`archive/creations`), created
-  **2026-12-15 00:00 UTC – 2026-12-28 23:59 UTC** (14 days).
-- Outcome: **graduated within 48 h of creation** (`archive/graduations`, MigrateV2 by the pump.fun migration account).
-  Outcomes are read on 2026-12-31 or later.
-- Flag B needs live RPC calls, so it is collected on a **random sample of up to 300 eligible tokens per day**,
-  checked 10–30 minutes after creation by the archive collector, and stored with the time it was computed.
-  The sample is drawn with a fixed seed from tokens that meet the Flag B eligibility rule.
-- Data-quality gate: if the archive has a gap longer than 2 hours inside the period, the period is extended by
-  the same number of days, and the gap is reported.
+- Population: every pump.fun creation in our archive created **2026-12-15 00:00 – 2026-12-28 23:59 UTC**.
+- Outcome (single primary endpoint): **graduated within 48 h of T** (MigrateV2 by the pump.fun migration account,
+  from our archive). Read on or after 2026-12-31 00:00 UTC.
+- Flag A: computed for **every** token in the population.
+- Flag B sample: an eligible token is selected when `int(sha256(mint)[:8], 16) % 100 < 25` (a fixed 25%
+  hash-based draw that nobody can steer), up to **2,000 per UTC day** in creation order. Flag B is computed
+  10–60 minutes after T by the archive collector, with the look-ahead rule above; the computation time is stored.
+- Data-quality gate: an archive gap longer than 2 hours extends the period by the same number of days, and the
+  gap is reported.
 
 ## Measures
 
-For each flag, within its own population:
-- `rate_flagged`, `rate_unflagged` — share that graduated within 48 h.
-- **Relative rate** `RR = rate_flagged / rate_unflagged`, with a 95% bootstrap interval resampled **by creator**
-  (2,000 resamples, seed 7), because one creator's tokens are not independent.
-- **Coverage** — share of all tokens in the population that carry the flag.
-- **Missed graduates** — share of all graduates in the population that carry the flag.
+For each flag, inside its own population (control = tokens of the same population without the flag):
+- `rate_flagged`, `rate_unflagged`: share graduated within 48 h of T.
+- **RR** = rate_flagged / rate_unflagged (lift of the flag on graduation), 95% bootstrap interval resampled **by
+  creator** (2,000 resamples, seed 7).
+- **Coverage**: share of tokens in the population that carry the flag.
+- **Missed graduates**: share of the population's graduates that carry the flag.
 
-## Pass rules (decided now)
+## Pass rules
 
-A flag **passes** when all three hold:
-1. **Primary:** the upper end of the 95% interval of RR is **below 0.5**: flagged tokens graduate at most half as often.
-2. Coverage **≥ 20%**: the flag removes a meaningful share of launches.
-3. Missed graduates **≤ 20%**: ignoring flagged tokens skips at most one graduate in five.
+A flag passes when all three hold:
+1. **Primary:** the upper end of the 95% interval of RR is **below 0.5**.
+2. Coverage **≥ 20%**.
+3. Missed graduates **≤ 20%**.
 
-Flag A and Flag B are judged separately. A combined filter (A or B) is reported but is not a pass/fail test.
+Flags A and B are judged separately. "A or B" is reported but not tested.
+
+## Power (computed before data)
+
+Assumptions: base graduation rate 2.5%, flag coverage 30%, simple binomial simulation (the creator-clustered
+bootstrap will be somewhat wider). Probability that the primary rule passes:
+
+| Sample (Flag B) | true RR 0.25 (4× fewer) | true RR 0.33 (3× fewer) | true RR 0.40 |
+| --- | --- | --- | --- |
+| ~14,000 (1,000/day) | 0.96 | 0.64 | 0.22 |
+| ~28,000 (2,000/day) | 1.00 | 0.93 | 0.45 |
+
+Hence 2,000/day. Flag A uses the full population (hundreds of thousands of tokens), so its power is not a concern.
+RPC budget: ~15–25 calls per Flag B check, i.e. ~30–50 thousand calls/day (≈0.5 calls/s on average), on a free
+plan with 10 requests/s and no monthly cap; the collector is limited to 1 request/s.
+
+## Pilot (after registration, before the period)
+
+The full pipeline runs on 2026-12-12 to 2026-12-14 archive data to find code bugs. Pilot numbers are published
+with the final report and are not part of the test.
 
 ## What we publish either way
 
-The numbers above for both flags, the pass/fail verdict, the data gaps, and this document's commit link.
-If a flag fails, the card keeps showing it only as plain fact (e.g. "377 other tokens, none graduated") and drops
-any wording that implies risk, and we say so publicly.
+Both flags' numbers, the verdicts, data gaps, code fixes, amendments, and this file's commit link. If a flag
+fails, the card keeps showing it only as plain fact (e.g. "377 other tokens, none graduated") and drops wording
+that implies risk, and we say so publicly.
 
 ## Known limits
 
-- "Graduated" is not "profitable": a graduated token can still dump. This test is about filtering dead launches.
-- Free RPC history is about 2 days, so Flag B only sees fresh wallets; that is why it is limited to fresh creators.
-- The earlier 1-day observation (serial creators graduate ~0.9% vs ~2.6% on average) motivated Flag A and is
-  **not** part of this test's data.
+- Graduated is not profitable: a graduated token can still dump. This test is about filtering dead launches.
+- Free RPC history covers about 2 days, so Flag B only works on fresh wallets, which is why it is limited to them.
+- The earlier 1-day observation (serial creators ~0.9% vs ~2.6%) motivated Flag A and is not part of this data.
