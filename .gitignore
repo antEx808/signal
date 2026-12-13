@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+*.env
+.annwn_env
+archive/
+*.jsonl
+creator_study.json

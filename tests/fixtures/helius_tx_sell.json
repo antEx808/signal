@@ -1,0 +1,11 @@
+{
+  "blockTime": 1700000500,
+  "meta": {"err": null,
+    "preBalances": [990000000],
+    "postBalances": [2490000000],
+    "preTokenBalances": [{"owner":"BuyerWallet1111111111111111111111111111111","accountIndex":1,"mint":"TokenMint111111111111111111111111111111111","uiTokenAmount":{"uiAmount":5000.0}}],
+    "postTokenBalances": [{"owner":"BuyerWallet1111111111111111111111111111111","accountIndex":1,"mint":"TokenMint111111111111111111111111111111111","uiTokenAmount":{"uiAmount":0.0}}]
+  },
+  "transaction": {"signatures": ["sig_sell_fixture_1"],
+    "message": {"accountKeys": ["BuyerWallet1111111111111111111111111111111","Ata111111111111111111111111111111111111111"]}}
+}

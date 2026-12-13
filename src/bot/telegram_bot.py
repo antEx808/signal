@@ -1,0 +1,255 @@
+"""SIGNAL check — Telegram bot (MVP, 2026-12-12). Send a pump.fun token address, get a short card:
+creator history (48 h), bonding-curve progress, early buyers. Information only, never advice.
+Secrets only via env: TELEGRAM_BOT_TOKEN, SHYFT_API_KEY. Error texts are never sent to users (may hold URLs)."""
+import json, re, time
+from collections import Counter
+from urllib.request import Request, urlopen
+from src.catalog.build_catalog import discover_graduations
+from src.schemas import PoolSnapshot
+
+MINT_RE = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}\b")
+CREATE_ENDINGS = ("Instruction: Create", "Instruction: CreateV2")
+TEXT = {
+    "en": {
+        "disclaimer": "Information, not advice. SIGNAL's methods are still being tested; nothing here is a proven signal.",
+        "help": "Send a pump.fun token address — I'll show its creator's last 48 hours, its progress to graduation "
+                "and its early buyers.",
+        "not_found": "Couldn't find this token's creation. Is it a pump.fun token created in the last ~2 days?",
+        "created": "Created {m} min ago.",
+        "new": "👤 Creator: no other tokens in the last 48 h (first launch).",
+        "serial_fail": "⚠️ Creator: {pre}{n} other tokens in 48 h, none graduated.\n   Tokens from such creators "
+                       "graduate ~0.9% of the time vs ~2.6% on average (1-day observation, being re-tested).",
+        "proven": "👤 Creator: {pre}{n} other tokens in 48 h, {g} graduated.",
+        "proven_instant": "   {i} of those {g} graduated within a minute of creation — looks like serial self-buyouts.",
+        "other": "👤 Creator: {pre}{n} other tokens in 48 h, none graduated.",
+        "graduated": "🎓 Already graduated ({m} min ago).",
+        "instant_same": "⚡ Graduated in the same second it was created — the whole curve was bought instantly "
+                        "(creator or linked wallets). A regular buyer never had a chance.",
+        "instant": "⚡ Graduated {s} s after creation — the whole curve was bought instantly "
+                   "(creator or linked wallets). A regular buyer never had a chance.",
+        "curve": "📈 ~{sol:.1f} SOL in the curve, {p:.0%} of the way to graduation.",
+        "buyers": "🛒 First 10 min: {n} buyer{s}",
+        "dev_buy": ", creator bought {x:.2f} SOL at launch",
+        "snipers": ", {k} wallet{s} bought in the first second (snipers/bundle)",
+        "sold": "📤 Creator already sold in the first 10 min (~{x:.2f} SOL out).",
+    },
+    "ru": {
+        "disclaimer": "Это информация, а не совет. Метод SIGNAL проверяется, гипотезы не подтверждены.",
+        "help": "Пришлите адрес токена pump.fun — покажу историю его создателя за 48 часов, "
+                "прогресс до выхода на биржу и ранних покупателей.",
+        "not_found": "Не нашёл создание этого токена. Это точно токен pump.fun, созданный за последние ~2 дня?",
+        "created": "Создан {m} мин назад.",
+        "new": "👤 Создатель: других токенов за 48 ч нет (первый запуск).",
+        "serial_fail": "⚠️ Создатель: за 48 ч ещё {pre}{nt}, ни один не вышел на биржу.\n   У таких создателей до биржи "
+                       "доходит ~0,9% токенов против ~2,6% в среднем (наблюдение за 1 день, перепроверяется).",
+        "proven": "👤 Создатель: за 48 ч ещё {pre}{nt}, на биржу вышли {g}.",
+        "proven_instant": "   Из них {i} вышли на биржу в первую минуту — похоже на серийные выкупы собственных токенов.",
+        "other": "👤 Создатель: за 48 ч ещё {pre}{nt}, на биржу не выходил ни один.",
+        "graduated": "🎓 Уже вышел на биржу ({m} мин назад).",
+        "instant_same": "⚡ Вышел на биржу в ту же секунду, что и создан — кривую выкупили сразу "
+                        "(создатель или связанные кошельки). Обычный покупатель туда не успевал.",
+        "instant": "⚡ Выход на биржу через {s} с после создания — кривую выкупили сразу "
+                   "(создатель или связанные кошельки). Обычный покупатель туда не успевал.",
+        "curve": "📈 В кривой ~{sol:.1f} SOL, путь до биржи пройден на {p:.0%}.",
+        "buyers": "🛒 Первые 10 мин: {nb}",
+        "dev_buy": ", создатель купил на старте {x:.2f} SOL",
+        "snipers": ", {kb} в первую секунду (снайперы/бандл)",
+        "sold": "📤 Создатель уже продал в первые 10 мин (получил ~{x:.2f} SOL).",
+    },
+}
+DISCLAIMER = TEXT["en"]["disclaimer"]
+HELP = TEXT["en"]["help"] + "\n\n" + DISCLAIMER
+
+
+def plural(n, one, few, many):
+    n = abs(int(n)); m10, m100 = n % 10, n % 100
+    w = one if m10 == 1 and m100 != 11 else few if 2 <= m10 <= 4 and not 12 <= m100 <= 14 else many
+    return f"{n} {w}"
+
+
+def find_mint(text):
+    for m in MINT_RE.findall(text or ""):
+        return m
+    return None
+
+
+def _is_create(tx):
+    return any(l.rstrip().endswith(CREATE_ENDINGS) for l in (tx.get("meta") or {}).get("logMessages") or [])
+
+
+def _is_v2(tx):
+    return any(l.rstrip().endswith("Instruction: CreateV2") for l in (tx.get("meta") or {}).get("logMessages") or [])
+
+
+def curve_state(h, txs, mint, v2=True):
+    """-> (sol_in_curve, progress 0..1) from the latest txs (newest first), or None."""
+    seen = Counter(o for tx in txs for o in h._token_owners_delta(tx, mint))
+    bal = {}
+    for tx in txs:
+        for b in (tx.get("meta") or {}).get("postTokenBalances") or []:
+            if isinstance(b, dict) and b.get("mint") == mint and b.get("owner"):
+                bal.setdefault(b["owner"], float((b.get("uiTokenAmount") or {}).get("uiAmount") or 0))
+    signers = h._signers(txs)
+    ok = [o for o, _ in seen.most_common() if bal.get(o, 0.0) <= h.CURVE_REAL_MAX * 1.001 and o not in signers]
+    if not ok: return None
+    real = bal[ok[0]]                                   # newest balance (txs are newest first)
+    real0 = h.CURVE_REAL0_NEW if v2 else h.CURVE_REAL0_OLD
+    off = h.CURVE_VIRTUAL0 - real0
+    v = real + off
+    sol = h.CURVE_K / v - 30.0
+    real_end = 279.9e6 - off                            # both curves migrate at virtual 279.9M tokens
+    prog = (real0 - real) / (real0 - real_end) if real0 > real_end else 0.0
+    return max(0.0, sol), max(0.0, min(1.0, prog))
+
+
+def classify_creator(n_other, g_other):
+    if n_other == 0: return "new"
+    if g_other >= 1: return "proven"
+    if n_other >= 3: return "serial_fail"
+    return "other"
+
+
+def creator_line(kind, n_other, g_other, truncated, lang="en", instant=0):
+    T = TEXT.get(lang, TEXT["en"])
+    kw = dict(pre="≥" if truncated else "", n=n_other, g=g_other, i=instant,
+              nt=plural(n_other, "токен", "токена", "токенов"))
+    line = T[kind].format(**kw)
+    if kind == "proven" and g_other >= 2 and instant >= max(2, g_other // 2):
+        line += "\n" + T["proven_instant"].format(**kw)
+    return line
+
+
+def render_card(f, lang="en", disclaimer=True):
+    """facts dict (from Checker.facts) -> text in the chosen language."""
+    T = TEXT.get(lang, TEXT["en"]); ru = lang == "ru"
+    if f.get("not_found"): return T["not_found"]
+    lines = [f"🔎 {f['mint'][:6]}…{f['mint'][-4:]}", T["created"].format(m=f["age_min"])]
+    if f.get("creator_kind"):
+        lines.append(creator_line(f["creator_kind"], f["n_other"], f["g_other"], f["truncated"], lang, f.get("instant_other", 0)))
+    if f.get("grad_min") is not None:
+        lines.append(T["graduated"].format(m=f["grad_min"]))
+        s = f.get("grad_secs")
+        if s is not None and 0 <= s <= 60:
+            lines.append(T["instant_same"] if s == 0 else T["instant"].format(s=s))
+    elif f.get("curve"):
+        lines.append(T["curve"].format(sol=f["curve"][0], p=f["curve"][1]))
+    if f.get("n_buyers"):
+        n, k = f["n_buyers"], f["snipers"]
+        line = T["buyers"].format(n=n, s="" if n == 1 else "s", nb=plural(n, "покупатель", "покупателя", "покупателей"))
+        if f["dev_buy"] > 0: line += T["dev_buy"].format(x=f["dev_buy"])
+        if k: line += T["snipers"].format(k=k, s="" if k == 1 else "s",
+                                          kb=plural(k, "кошелёк купил", "кошелька купили", "кошельков купили"))
+        lines.append(line + ".")
+    if f.get("dev_sold", 0) > 0:
+        lines.append(T["sold"].format(x=f["dev_sold"]))
+    if disclaimer: lines += ["", T["disclaimer"]]
+    return "\n".join(lines)
+
+
+class Checker:
+    def __init__(self, helius, cfg, clock=time.time, log=print, disclaimer=True):
+        self.h, self.cfg, self.clock, self.log, self.disclaimer = helius, cfg, clock, log, disclaimer
+        self.grads, self.grads_until = {}, None
+
+    def refresh_grads(self):
+        now = int(self.clock())
+        since = self.grads_until if self.grads_until else now - 48 * 3600
+        self.grads.update(discover_graduations(self.h, since, now))
+        self.grads_until = now
+        cut = now - 50 * 3600
+        self.grads = {m: t for m, t in self.grads.items() if t >= cut}
+
+    def facts(self, mint):
+        now = int(self.clock())
+        first = list(self.h._gtfa_pages(mint, None, None, "asc", 10))
+        ctx = next((tx for tx in first if _is_create(tx)), None)
+        if ctx is None: return {"mint": mint, "not_found": True}
+        created, creator, v2 = int(ctx.get("blockTime") or 0), self.h.creator_of([ctx]), _is_v2(ctx)
+        f = {"mint": mint, "age_min": max(0, now - created) // 60}
+        if creator:                                     # creator history (48 h)
+            cap = 1000
+            ctxs = list(self.h._gtfa_pages(creator, now - 48 * 3600, now, "desc", cap))
+            made = {}
+            for tx in ctxs:
+                if _is_create(tx) and self.h.creator_of([tx]) == creator:
+                    for b in (tx.get("meta") or {}).get("postTokenBalances") or []:
+                        m = b.get("mint") if isinstance(b, dict) else None
+                        if isinstance(m, str) and m.endswith("pump"): made[m] = int(tx.get("blockTime") or 0)
+            made.pop(mint, None)
+            g = [m for m in made if m in self.grads]
+            f.update(creator_kind=classify_creator(len(made), len(g)), n_other=len(made), g_other=len(g),
+                     truncated=len(ctxs) >= cap, instant_other=sum(1 for m in g if 0 <= self.grads[m] - made[m] <= 60))
+        if mint in self.grads:                          # curve progress
+            f.update(grad_min=max(0, now - self.grads[mint]) // 60, grad_secs=self.grads[mint] - created)
+        else:
+            st = curve_state(self.h, list(self.h._gtfa_pages(mint, None, None, "desc", 20)), mint, v2)
+            if st: f["curve"] = [round(st[0], 2), st[1]]
+        pool = PoolSnapshot(mint, mint, created, False, False, 0.0, 0.0, 0.0, 0.0, 0.0)
+        trades = self.h.get_pool_early_trades(pool, 100, 600)
+        buys = [t for t in trades if t.side == "buy" and t.token_delta > 0]
+        f.update(n_buyers=len({t.wallet for t in buys}),
+                 dev_buy=sum(-t.sol_delta for t in buys if t.wallet == creator and t.ts <= created + 1),
+                 snipers=len({t.wallet for t in buys if t.ts <= created + 1 and t.wallet != creator}),
+                 dev_sold=sum(t.sol_delta for t in trades if creator and t.wallet == creator and t.side == "sell" and t.sol_delta > 0))
+        return f
+
+    def check(self, mint, lang="en"):
+        return render_card(self.facts(mint), lang, self.disclaimer)
+
+
+class TelegramBot:
+    def __init__(self, token, checker, http=None, clock=time.time, log=print, per_chat_sec=10):
+        self.base = f"https://api.telegram.org/bot{token}/"
+        self.checker, self.clock, self.log, self.per_chat_sec = checker, clock, log, per_chat_sec
+        self.http = http or self._http
+        self.offset, self.last_by_chat = None, {}
+
+    @staticmethod
+    def _http(url, payload, timeout=60):
+        req = Request(url, data=json.dumps(payload).encode(), headers={"Content-Type": "application/json"}, method="POST")
+        with urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode())
+
+    def send(self, chat_id, text):
+        self.http(self.base + "sendMessage", {"chat_id": chat_id, "text": text, "disable_web_page_preview": True})
+
+    def handle(self, upd):
+        msg = upd.get("message") or {}
+        chat = (msg.get("chat") or {}).get("id")
+        text = msg.get("text") or ""
+        if chat is None: return
+        lang = "ru" if str((msg.get("from") or {}).get("language_code") or "").startswith("ru") else "en"
+        T = TEXT[lang]; help_text = T["help"] + "\n\n" + T["disclaimer"]
+        if text.startswith("/start") or text.startswith("/help"):
+            self.send(chat, help_text); return
+        mint = find_mint(text)
+        if not mint:
+            self.send(chat, ("Не вижу адреса токена. " if lang == "ru" else "No token address found. ") + help_text); return
+        now = self.clock()
+        if now - self.last_by_chat.get(chat, 0) < self.per_chat_sec:
+            self.send(chat, "Подождите несколько секунд между проверками." if lang == "ru" else "Please wait a few seconds between checks."); return
+        self.last_by_chat[chat] = now
+        try:
+            self.send(chat, self.checker.check(mint, lang))
+        except Exception as e:                      # details only to the server log, never to the user
+            self.log(f"check failed {mint[:8]}: {type(e).__name__}")
+            self.send(chat, "Не получилось проверить токен сейчас. Попробуйте через минуту." if lang == "ru" else "Couldn't check this token right now. Please try again in a minute.")
+
+    def poll_once(self, timeout=50):
+        p = {"timeout": timeout, "allowed_updates": ["message"]}
+        if self.offset is not None: p["offset"] = self.offset
+        res = self.http(self.base + "getUpdates", p, timeout + 10)
+        for upd in res.get("result") or []:
+            self.offset = upd["update_id"] + 1
+            self.handle(upd)
+
+    def run_forever(self, sleep=time.sleep, grads_every=600):
+        last = 0
+        while True:
+            try:
+                if self.clock() - last > grads_every:
+                    self.checker.refresh_grads(); last = self.clock()
+                self.poll_once()
+            except Exception as e:
+                self.log(f"loop error: {type(e).__name__}")
+                sleep(5)

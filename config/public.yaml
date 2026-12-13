@@ -1,0 +1,23 @@
+# Data definitions used by SIGNAL check and the archive collector.
+# Wallet-selection gates and thresholds are not part of the open repository.
+winner_definition:
+  rule: pump.fun token that graduated (MigrateV2 by the migration account) inside
+    the catalog window
+  catalog_window_days_since: 1.9
+  catalog_window_days_until: 0.3
+  sample_winners: 2000
+loser_control_definition:
+  rule: pump.fun token created within creation_window_sec of a winner's creation and
+    not graduated by catalog time
+  creation_window_sec: 60
+  losers_per_winner: 1
+early_buyer_definition:
+  max_price_multiple_for_early: 2.0
+  max_window_hours: 6.0
+  max_tx_per_pool: 300
+archive:
+  max_creations_per_cycle: 20000
+  max_early_pools_per_cycle: 200
+  lag_sec: 120
+  backfill_hours_on_first_run: 1.5
+  history_days: 1.8

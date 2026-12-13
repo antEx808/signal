@@ -1,0 +1,12 @@
+{
+  "sigs_by_address": {
+    "BuyerW": [{"signature":"sig_w_fund","blockTime":1699990000,"err":null}],
+    "FunderHop1": [{"signature":"sig_h1_fund","blockTime":1699980000,"err":null}]
+  },
+  "txs_by_signature": {
+    "sig_w_fund": {"blockTime":1699990000,"meta":{"err":null},
+      "transaction":{"message":{"instructions":[{"parsed":{"type":"transfer","info":{"source":"FunderHop1","destination":"BuyerW","lamports":500000000}}}]}}},
+    "sig_h1_fund": {"blockTime":1699980000,"meta":{"err":null},
+      "transaction":{"message":{"instructions":[{"parsed":{"type":"transfer","info":{"source":"DeployerAddr","destination":"FunderHop1","lamports":1000000000}}}]}}}
+  }
+}
