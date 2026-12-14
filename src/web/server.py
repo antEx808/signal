@@ -3,7 +3,7 @@ GET /            -> form
 GET /?mint=ADDR  -> form + card
 Limits: one check per IP every `per_ip_sec`, `daily_cap` checks a day in total, card cache per mint.
 Error details go to the server log only."""
-import json, os
+import json, os, re
 import html, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -11,6 +11,10 @@ from src.bot.telegram_bot import TEXT, find_mint, render_card
 
 PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>SIGNAL check</title><link rel="icon" href="/icon.png">
+<meta name="description" content="Free pump.fun token check from public Solana data: creator history, funding chain, path to graduation, early buyers.">
+<meta property="og:title" content="SIGNAL check — pump.fun token facts"><meta property="og:type" content="website">
+<meta property="og:description" content="Creator history, funding chain, path to graduation and early buyers, from public Solana data. Not advice.">
+<meta property="og:image" content="https://signalcheck.duckdns.org/icon.png"><meta name="twitter:card" content="summary">
 <style>
 :root{{--bg:#0f1115;--card:#181b22;--fg:#e8e8ea;--mut:#9aa0aa;--acc:#7cc4ff;--bd:#2a2f3a}}
 @media (prefers-color-scheme: light){{:root{{--bg:#f6f7f9;--card:#fff;--fg:#15171c;--mut:#5b6270;--acc:#0a66c2;--bd:#dde1e7}}}}
@@ -30,7 +34,8 @@ summary{{cursor:pointer;font-weight:600}} details ul{{padding-left:18px;margin:8
 <form method="get" action="/"><input name="mint" placeholder="{ph}" value="{mint}" autocomplete="off">
 <input type="hidden" name="lang" value="{lang}"><button type="submit">{btn}</button></form>{card}
 {how}
-<p class="note">{disclaimer}</p></main></body></html>"""
+<p class="note">{disclaimer}</p>
+<p class="note"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/antEx808/signal">Open source</a> · <a href="https://t.me/signal_check_sol_bot">Telegram bot</a></p></main></body></html>"""
 
 
 class Limits:
@@ -54,6 +59,7 @@ class Limits:
         """-> None if allowed, else a message for the user."""
         with self.lock:
             now = self.clock(); day = int(now // 86400)
+            for k in [k for k, t in self.last_ip.items() if now - t >= self.per_ip_sec]: del self.last_ip[k]   # privacy: 10 s max
             if day != self.day: self.day, self.count = day, 0
             if self.count >= self.daily_cap: return "cap"
             if now - self.last_ip.get(ip, 0) < self.per_ip_sec: return "wait"
@@ -96,6 +102,56 @@ def how_html(lang="en"):
     title, items = HOW[lang]
     lis = "".join(f"<li>{html.escape(x)}</li>" for x in items)
     return f"<details><summary>{html.escape(title)}</summary><ul>{lis}</ul></details>"
+
+
+DOC_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · SIGNAL check</title><link rel="icon" href="/icon.png">
+<style>:root{{color-scheme:light dark;--bg:#f6f7f9;--fg:#15181d;--mut:#5b6470;--card:#fff;--bd:#dde1e6;--acc:#0b63c5}}
+@media (prefers-color-scheme:dark){{:root{{--bg:#0f1216;--fg:#e8ebef;--mut:#9aa4b1;--card:#171b21;--bd:#2a3038;--acc:#5aa2ff}}}}
+body{{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}}
+main{{max-width:720px;margin:0 auto;padding:24px 16px 48px;overflow-wrap:anywhere}} a{{color:var(--acc)}} h1{{font-size:26px}} h2{{font-size:19px;margin-top:28px}}
+blockquote{{margin:16px 0;padding:12px 16px;background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--acc);border-radius:8px}}
+li{{margin:6px 0}} .back{{font-size:14px}}</style></head><body><main><p class="back"><a href="/">← SIGNAL check</a></p>
+{body}</main></body></html>"""
+_DOCS = {"/privacy": "PRIVACY.md", "/terms": "TERMS.md"}
+
+
+def _inline_md(t):
+    t = html.escape(t, quote=False)
+    t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', t)
+    return re.sub(r"(?<![\"'>=])(https?://[^\s<]+[^\s<.,)])", r'<a href="\1">\1</a>', t)
+
+
+def md_to_html(md):
+    """Tiny Markdown subset for our own policy files: #/## headings, > quote, - and 1. lists, paragraphs."""
+    out, lst = [], None
+    for block in re.split(r"\n\s*\n", md.strip()):
+        lines = block.splitlines()
+        if lines[0].startswith("## "): out.append(f"<h2>{_inline_md(lines[0][3:])}</h2>"); continue
+        if lines[0].startswith("# "): out.append(f"<h1>{_inline_md(lines[0][2:])}</h1>"); continue
+        if lines[0].startswith("> "): out.append("<blockquote>" + _inline_md(" ".join(l[2:] for l in lines)) + "</blockquote>"); continue
+        if re.match(r"(- |\d+\. )", lines[0]):
+            tag = "ol" if lines[0][0].isdigit() else "ul"; items, cur = [], ""
+            for l in lines:
+                if re.match(r"(- |\d+\. )", l):
+                    if cur: items.append(cur)
+                    cur = re.sub(r"^(- |\d+\. )", "", l)
+                else: cur += " " + l.strip()
+            items.append(cur)
+            out.append(f"<{tag}>" + "".join(f"<li>{_inline_md(i)}</li>" for i in items) + f"</{tag}>"); continue
+        out.append("<p>" + _inline_md(" ".join(lines)) + "</p>")
+    return "\n".join(out)
+
+
+def doc_page(path):
+    name = _DOCS.get(path)
+    if not name: return None
+    p = os.path.join(os.path.dirname(__file__), "..", "..", name)
+    try: md = open(p, encoding="utf-8").read()
+    except OSError: return None
+    title = md.splitlines()[0].lstrip("# ").strip()
+    return DOC_PAGE.format(title=html.escape(title), body=md_to_html(md))
 
 
 def render(mint_text, card_text, lang="en"):
@@ -182,6 +238,13 @@ def serve(checker, port=8080, log=print, grads_every=600):
                 self.send_response(200 if data else 404)
                 self.send_header("Content-Type", "image/png")
                 self.send_header("Cache-Control", "public, max-age=86400")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers(); self.wfile.write(data); return
+            if u.path in _DOCS:
+                page = doc_page(u.path)
+                data = (page or "Not found").encode("utf-8")
+                self.send_response(200 if page else 404)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers(); self.wfile.write(data); return
             if u.path not in ("/", "/index.html"):

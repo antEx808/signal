@@ -58,3 +58,11 @@ def test_how_it_works_section():
     en = render("", "", "en"); ru = render("", "", "ru")
     assert "<details>" in en and "How it works" in en and "no request logs" in en
     assert "Как это работает" in ru
+
+
+def test_policy_pages_render():
+    from src.web.server import doc_page
+    pr, te = doc_page("/privacy"), doc_page("/terms")
+    assert "<h1>Privacy</h1>" in pr and "10 seconds" in pr and "<strong>" in pr
+    assert "<blockquote>" in te and "not financial" in te and "<ol>" in te
+    assert doc_page("/nope") is None

@@ -15,7 +15,7 @@ TEXT = {
     "en": {
         "disclaimer": "Information, not advice. SIGNAL's methods are still being tested; nothing here is a proven signal.",
         "help": "Send a pump.fun token address — I'll show its creator's last 48 hours, its progress to graduation "
-                "and its early buyers.",
+                "and its early buyers.\n\nPrivacy: signalcheck.duckdns.org/privacy · Terms: signalcheck.duckdns.org/terms",
         "not_found": "Couldn't find this token's creation. Is it a pump.fun token created in the last ~2 days?",
         "created": "Created {m} ago.",
         "new": "👤 Creator: no other tokens in the last 48 h (first launch).",
@@ -45,7 +45,7 @@ TEXT = {
     "ru": {
         "disclaimer": "Это информация, а не совет. Метод SIGNAL проверяется, гипотезы не подтверждены.",
         "help": "Пришлите адрес токена pump.fun — покажу историю его создателя за 48 часов, "
-                "прогресс до выхода на биржу и ранних покупателей.",
+                "прогресс до выхода на биржу и ранних покупателей.\n\nКонфиденциальность: signalcheck.duckdns.org/privacy · Условия: signalcheck.duckdns.org/terms",
         "not_found": "Не нашёл создание этого токена. Это точно токен pump.fun, созданный за последние ~2 дня?",
         "created": "Создан {m} назад.",
         "new": "👤 Создатель: других токенов за 48 ч нет (первый запуск).",
@@ -303,7 +303,12 @@ class TelegramBot:
                     self.log(f"inline check failed {mint[:8]}: {type(e).__name__}")
         self.http(self.base + "answerInlineQuery", {"inline_query_id": qid, "results": results, "cache_time": 60})
 
+    def _forget(self, now):
+        """Privacy: chat/user ids are kept only for the rate-limit window (10 s)."""
+        for k in [k for k, t in self.last_by_chat.items() if now - t >= max(self.per_chat_sec, 10)]: del self.last_by_chat[k]
+
     def handle(self, upd):
+        self._forget(self.clock())
         if upd.get("inline_query"):
             self.handle_inline(upd["inline_query"]); return
         msg = upd.get("message") or {}
