@@ -11,6 +11,7 @@ Last updated: 2026-12-14
 - **Token address:** used to run the check. The result is cached in memory for 60 seconds so repeated checks of the same token are fast. The cache holds token addresses and results, not who asked.
 - **No request logs:** the web server's access logging is turned off. When a check fails, the service log records only the first 8 characters of the token address and the type of error, with no IP address and no user information.
 - **No cookies, no trackers, no third-party scripts.**
+- **No sale or sharing of data.** We do not sell, rent or share your data with anyone. Because we do not store personal data, there is nothing stored about you to access, correct or delete.
 
 ## Telegram bot (@signal_check_sol_bot)
 

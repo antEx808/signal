@@ -17,7 +17,7 @@ fix commit if you wish.
 
 ## Out of scope
 
-- Denial of service by sheer traffic volume, and rate-limit bypass that only lets you run more free checks.
+- Pure volumetric denial of service, and rate-limit bypass that only lets you run more free checks.
 - Third-party services we depend on (Solana RPC providers, Telegram, DuckDNS, Let's Encrypt, GitHub).
 - Findings that need a compromised device or account of the user.
 - Disagreements with a card's content: that is data quality, not security. Please open a normal issue.
