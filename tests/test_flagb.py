@@ -70,3 +70,86 @@ def test_report_flag_a_no_lookahead(tmp_path):
 def test_archive_gaps():
     cr = [{"ts": 0}, {"ts": 3600}, {"ts": 3600 * 5}]
     assert archive_gaps(cr, 0, 3600 * 5) == [(3600, 18000), (18000, 3600 * 5 + 48 * 3600)]
+
+
+def test_archive_repeats_never_duplicate_or_shift_T(tmp_path):
+    # m0 appears in hour 0 and again (repeat) in hour 1; m1 appears twice inside hour 0
+    rows = [{"mint": "m0pump", "creator": "A", "ts": H0 + 10}, {"mint": "m1pump", "creator": "B", "ts": H0 + 20},
+            {"mint": "m1pump", "creator": "B", "ts": H0 + 900}, {"mint": "m0pump", "creator": "A", "ts": H0 + 3600 + 50},
+            {"mint": "m2pump", "creator": "C", "ts": H0 + 3600 + 60}]
+    write(tmp_path, "creations", rows)
+    h = Chain([other(c, H0 - 300) for c in "ABC"])
+    col = FlagBCollector(tmp_path, h, CreatorIndex(tmp_path, clock=lambda: H0).refresh(), per_hour=5,
+                         since=H0, clock=lambda: H0 + 2 * 3600 + 700, log=lambda m: None)
+    col.cycle()
+    got = [json.loads(l) for f in (tmp_path / "flagb").glob("2*.jsonl") for l in f.open()]
+    mints = [r["mint"] for r in got]
+    assert sorted(mints) == ["m0pump", "m1pump", "m2pump"]            # each exactly once
+    t = {r["mint"]: r["T"] for r in got}
+    assert t["m0pump"] == H0 + 10 and t["m1pump"] == H0 + 20          # earliest appearance, never the repeat
+    assert all("seen" not in v for v in col.state["hours"].values())   # state stays small
+
+
+def test_late_archive_rows_during_retry_do_not_repeat(tmp_path):
+    # hour starts with x1 failing (retry), then the archive gains a lower-score token before resume
+    write(tmp_path, "creations", [{"mint": "x1pump", "creator": "C1", "ts": H0 + 10},
+                                  {"mint": "x2pump", "creator": "C2", "ts": H0 + 20}])
+    calls = {"n": 0}
+    good = Chain([other("C1", H0 - 300), other("C2", H0 - 300), other("C3", H0 - 300)])
+    class Flaky:
+        def __getattr__(self, name):
+            calls["n"] += 1
+            if calls["n"] == 2: raise TimeoutError("blip")     # fail on the second token only once
+            return getattr(good, name)
+    now = {"t": H0 + 3600 + 700}
+    col = FlagBCollector(tmp_path, Flaky(), CreatorIndex(tmp_path, clock=lambda: H0).refresh(), since=H0,
+                         clock=lambda: now["t"], log=lambda m: None)
+    col.cycle()
+    # a late row lands in the same hour
+    write(tmp_path, "creations", [{"mint": "x0late_pump", "creator": "C3", "ts": H0 + 30}])
+    col.index.refresh(); col.cycle()
+    got = [json.loads(l)["mint"] for l in next((tmp_path / "flagb").glob("2*.jsonl")).open()]
+    assert len(got) == len(set(got))
+
+
+def test_resume_from_old_position_state(tmp_path):
+    write(tmp_path, "creations", [{"mint": f"r{i}pump", "creator": f"R{i}", "ts": H0 + i} for i in range(4)])
+    order = sorted((f"r{i}pump" for i in range(4)), key=score)
+    (tmp_path / "flagb").mkdir(parents=True)
+    # old version wrote the first token and saved pos=1, then a restart happens
+    first = order[0]
+    write(tmp_path, "flagb", [{"mint": first, "T": H0, "creator": "x", "hour": H0, "ts": H0, "ok": True}])
+    (tmp_path / "flagb" / "state.json").write_text(json.dumps({"since": H0, "hours": {str(H0): {
+        "pos": 1, "selected": 1, "failed": 0, "inelig_prior": 0, "inelig_old": 0, "attempts": 0, "done": False}}}))
+    h = Chain([other(f"R{i}", H0 - 300) for i in range(4)])
+    col = FlagBCollector(tmp_path, h, CreatorIndex(tmp_path, clock=lambda: H0).refresh(), per_hour=10,
+                         clock=lambda: H0 + 3600 + 700, log=lambda m: None)
+    col.cycle()
+    got = [json.loads(l)["mint"] for f in (tmp_path / "flagb").glob("2*.jsonl") for l in f.open()]
+    assert sorted(got) == sorted(order) and len(got) == 4
+
+
+def test_report_dedups_creations_and_sample(tmp_path):
+    base = H0
+    # serial creator S: ONE prior token repeated 3 times must not make Flag A fire
+    rows = [{"mint": "old0pump", "creator": "S", "ts": base - 3600 * k} for k in (3, 2, 1)]
+    rows += [{"mint": "testpump", "creator": "S", "ts": base}, {"mint": "testpump", "creator": "S", "ts": base + 4000}]
+    rows += [{"mint": f"fill{i}pump", "creator": f"F{i}", "ts": base + 1800 * i} for i in range(1, 100)]
+    write(tmp_path, "creations", rows)
+    write(tmp_path, "graduations", [{"mint": "fill1pump", "ts": base + 2000}])
+    res = {"flag_b": True, "cond_chain": True, "cond_hidden": False, "cond_serial": False}
+    sample = [{"mint": "testpump", "T": base, "creator": "S", "hour": base, "ok": True, "computed_at": base + 100, "result": res},
+              {"mint": "testpump", "T": base, "creator": "S", "hour": base, "ok": True, "computed_at": base + 200, "result": res},
+              {"mint": "testpump", "T": base + 4000, "creator": "S", "hour": base + 3600, "ok": True, "computed_at": base + 300, "result": res}]
+    write(tmp_path, "flagb", [{**r, "ts": r["T"], "delay_s": 60} for r in sample])
+    r = run(tmp_path, base, base + 3600 * 3, n_boot=100)
+    assert r["flag_a"]["n_flagged"] == 0
+    assert r["flag_b"]["n"] == 1 and r["dedup"]["duplicate_sample_rows"] == 2
+    assert r["dedup"]["duplicate_creation_rows"] == 3
+
+
+def test_index_keeps_earliest_ts(tmp_path):
+    write(tmp_path, "creations", [{"mint": "zpump", "creator": "Z", "ts": H0 + 500},
+                                  {"mint": "zpump", "creator": "Z", "ts": H0 + 5}])
+    idx = CreatorIndex(tmp_path, clock=lambda: H0).refresh()
+    assert idx.tokens_of("Z") == {"zpump": H0 + 5}

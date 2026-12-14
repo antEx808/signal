@@ -123,7 +123,9 @@ class CreatorIndex:
         with self.lock:
             for r in self._read_new("creations"):
                 c, m = r.get("creator"), r.get("mint")
-                if c and m: self.by_creator.setdefault(c, {})[m] = int(r.get("ts") or 0)
+                if c and m:                             # a mint can appear twice in the archive: keep the earliest
+                    t, d = int(r.get("ts") or 0), self.by_creator.setdefault(c, {})
+                    if m not in d or t < d[m]: d[m] = t
             for r in self._read_new("graduations"):
                 if r.get("mint"): self.grads.setdefault(r["mint"], int(r.get("ts") or 0))
         return self

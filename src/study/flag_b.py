@@ -52,18 +52,34 @@ class FlagBCollector:
             f.write(json.dumps(row, separators=(",", ":")) + "\n")
 
     def _creations_in(self, h0):
-        rows = []
-        for day in {_day(h0), _day(h0 + 3599)}:
+        """Unique mints whose FIRST archive appearance is in this hour, sorted by score.
+        The archive can repeat a mint (reconnects, backfill); a repeat must neither be
+        selected twice nor be evaluated at a later, wrong T."""
+        first = {}
+        for day in sorted({_day(h0 - H48), _day(h0 - 86400), _day(h0), _day(h0 + 3599)}):
             p = self.root / "creations" / f"{day}.jsonl"
             if not p.exists(): continue
             for line in p.open(encoding="utf-8"):
                 try: r = json.loads(line)
                 except ValueError: continue
-                if h0 <= int(r.get("ts") or 0) < h0 + 3600 and r.get("mint") and r.get("creator"): rows.append(r)
-        seen, out = set(), []
-        for r in sorted(rows, key=lambda r: score(r["mint"])):
-            if r["mint"] not in seen: seen.add(r["mint"]); out.append(r)
-        return out
+                m, t = r.get("mint"), int(r.get("ts") or 0)
+                if not m or not r.get("creator") or t >= h0 + 3600: continue
+                if m not in first or t < int(first[m]["ts"]): first[m] = r
+        rows = [r for r in first.values() if h0 <= int(r["ts"]) < h0 + 3600]
+        return sorted(rows, key=lambda r: (score(r["mint"]), r["mint"]))
+
+    def _seed_seen(self, h0):
+        """For an hour started by an older version (position-based), rebuild the set of
+        mints already written so a resume never repeats them."""
+        seen = set()
+        for day in {_day(h0), _day(h0 + 3599)}:
+            p = self.dir / f"{day}.jsonl"
+            if not p.exists(): continue
+            for line in p.open(encoding="utf-8"):
+                try: r = json.loads(line)
+                except ValueError: continue
+                if r.get("hour") == h0 and r.get("mint"): seen.add(r["mint"])
+        return seen
 
     # ---------- one hour ----------
     def process_hour(self, h0):
@@ -73,28 +89,34 @@ class FlagBCollector:
         if st["done"]: return st
         if now - (h0 + 3600) > RPC_WINDOW:
             st.update(done=True, skipped="outside_rpc_window"); self._summary(h0, st, 0); return st
+        if "seen" not in st: st["seen"] = sorted(self._seed_seen(h0))
+        seen = set(st["seen"])
         cands = self._creations_in(h0)
-        while st["pos"] < len(cands) and st["selected"] < self.per_hour:
-            r = cands[st["pos"]]; T, creator, mint = int(r["ts"]), r["creator"], r["mint"]
+        for r in cands:
+            if st["selected"] >= self.per_hour: break
+            T, creator, mint = int(r["ts"]), r["creator"], r["mint"]
+            if mint in seen: continue
             prior = self.index.tokens_of(creator, before=T, since=T - H48)
             prior.pop(mint, None)
             if len(prior) > 2:
-                st["inelig_prior"] += 1; st["pos"] += 1; continue
+                st["inelig_prior"] += 1; seen.add(mint); st["pos"] += 1; continue
             try:
                 ff = funder_facts(self.h, self.index, creator, T, T)
             except Exception as e:
                 st["attempts"] += 1
                 if st["attempts"] < MAX_ATTEMPTS and now - T < RETRY_WITHIN:
                     self.log(f"flagb {mint[:6]} attempt {st['attempts']} failed: {type(e).__name__}; retry next cycle")
-                    self._save(); return st
+                    st["seen"] = sorted(seen); self._save(); return st
                 self._row(r, h0, st["selected"] + 1, None, f"{type(e).__name__}: {e}"[:200], st["attempts"])
-                st["failed"] += 1; st["selected"] += 1; st["pos"] += 1; st["attempts"] = 0; self._save(); continue
+                st["failed"] += 1; st["selected"] += 1; st["pos"] += 1; st["attempts"] = 0
+                seen.add(mint); st["seen"] = sorted(seen); self._save(); continue
             if ff is None:
-                st["inelig_old"] += 1; st["pos"] += 1; st["attempts"] = 0; continue
+                st["inelig_old"] += 1; st["pos"] += 1; st["attempts"] = 0; seen.add(mint); continue
             st["selected"] += 1
             self._row(r, h0, st["selected"], ff, None, st["attempts"] + 1)
-            st["pos"] += 1; st["attempts"] = 0; self._save()
+            st["pos"] += 1; st["attempts"] = 0; seen.add(mint); st["seen"] = sorted(seen); self._save()
         st["done"] = True
+        st.pop("seen", None)                                   # keep state small once the hour is closed
         self._summary(h0, st, len(cands)); self._save()
         return st
 
@@ -109,7 +131,7 @@ class FlagBCollector:
             "ok": ff is not None, "error": err, "result": res})
 
     def _summary(self, h0, st, n_creations):
-        self._append("hours.jsonl", {"hour": h0, "creations": n_creations, **{k: v for k, v in st.items() if k != "attempts"},
+        self._append("hours.jsonl", {"hour": h0, "creations": n_creations, **{k: v for k, v in st.items() if k not in ("attempts", "seen")},
                                      "finished_at": int(self.clock())})
 
     # ---------- loop ----------

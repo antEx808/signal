@@ -64,14 +64,15 @@ def run(archive_dir, start, end, n_boot=10_000):
     gaps = archive_gaps(creations, start, end)
     in_gap = lambda t: any(a < t + H48 and b > t for a, b in gaps)   # outcome window overlaps a gap
 
-    by_creator = defaultdict(list)
+    # The archive can repeat a mint; every mint counts once, at its FIRST appearance.
+    first = {}
     for r in creations:
-        if r.get("creator") and r.get("mint"): by_creator[r["creator"]].append((int(r["ts"]), r["mint"]))
-    seen, pop = set(), []
-    for r in sorted(creations, key=lambda r: int(r.get("ts") or 0)):
-        t = int(r.get("ts") or 0)
-        if start <= t < end and r.get("mint") and r["mint"] not in seen:
-            seen.add(r["mint"]); pop.append(r)
+        m, t = r.get("mint"), int(r.get("ts") or 0)
+        if m and r.get("creator") and (m not in first or t < int(first[m]["ts"])): first[m] = r
+    by_creator = defaultdict(list)
+    for m, r in first.items(): by_creator[r["creator"]].append((int(r["ts"]), m))
+    pop = sorted((r for r in first.values() if start <= int(r["ts"]) < end), key=lambda r: int(r["ts"]))
+    dup_creation_rows = sum(1 for r in creations if r.get("mint") and r.get("creator")) - len(first)
 
     def graduated48(m, t): return m in grads and t <= grads[m] <= t + H48
 
@@ -83,7 +84,12 @@ def run(archive_dir, start, end, n_boot=10_000):
         flag = len(prior) >= 3 and not any(pm in grads and grads[pm] < t for _, pm in prior)
         rows_a.append((c, flag, graduated48(m, t)))
 
-    sample = [r for r in _read(root / "flagb") if "mint" in r and start <= int(r.get("T") or 0) < end]
+    sample, seen_b, dup_sample_rows = [], set(), 0
+    for r in sorted((r for r in _read(root / "flagb") if "mint" in r and start <= int(r.get("T") or 0) < end),
+                    key=lambda r: int(r.get("computed_at") or 0)):
+        if r["mint"] in seen_b: dup_sample_rows += 1; continue      # first computation counts
+        if first.get(r["mint"]) and int(first[r["mint"]]["ts"]) != int(r["T"]): dup_sample_rows += 1; continue
+        seen_b.add(r["mint"]); sample.append(r)
     rows_b, failed, excl_gap_b = [], 0, 0
     for r in sample:
         if not r.get("ok"): failed += 1; continue
@@ -95,6 +101,7 @@ def run(archive_dir, start, end, n_boot=10_000):
             for k in ("cond_chain", "cond_hidden", "cond_serial"): conds[k] += bool(r["result"].get(k))
     hours = [h for h in _read(root / "flagb") if "creations" in h and start <= int(h.get("hour") or 0) < end]
     return {"window": [start, end], "gaps": gaps,
+            "dedup": {"duplicate_creation_rows": dup_creation_rows, "duplicate_sample_rows": dup_sample_rows},
             "flag_a": {**rr_stats(rows_a, n_boot), "excluded_gap": excl_gap},
             "flag_b": {**rr_stats(rows_b, n_boot), "failed": failed, "excluded_gap": excl_gap_b, "conditions": dict(conds),
                        "hours": len(hours), "hours_skipped": sum(1 for h in hours if h.get("skipped")),
