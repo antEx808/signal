@@ -6,15 +6,24 @@ from src.funding import CreatorIndex, funded_wallets, funder_facts, sol_transfer
 T = 1_000_000
 
 
-def tx(src, dst, ts, lam=1_000_000, program="system"):
-    return {"blockTime": ts, "meta": {"err": None, "innerInstructions": []},
-            "transaction": {"message": {"accountKeys": [src], "instructions": [
+def tx(src, dst, ts, lam=1_000_000, program="system", sig=None):
+    """Plain SOL transfer paid by src: dst's native balance goes up."""
+    return {"blockTime": ts, "meta": {"err": None, "innerInstructions": [], "preBalances": [10**10, 0], "postBalances": [10**10 - lam - 5000, lam]},
+            "transaction": {"signatures": [sig or f"{src}>{dst}@{ts}"], "message": {"accountKeys": [src, dst], "instructions": [
                 {"program": program, "parsed": {"type": "transfer", "info": {"source": src, "destination": dst, "lamports": lam}}}]}}}
 
 
+def unwrap(payer, dst, ts, lam=500_000_000, sig=None):
+    """WSOL account closed onto dst (or stake withdraw): no plain transfer to dst, but dst's native SOL rises."""
+    return {"blockTime": ts, "meta": {"err": None, "innerInstructions": [], "preBalances": [10**10, 0, lam], "postBalances": [10**10 - 5000, lam, 0]},
+            "transaction": {"signatures": [sig or f"u{payer}>{dst}@{ts}"], "message": {"accountKeys": [payer, dst, "TMPwsol"], "instructions": [
+                {"program": "spl-token", "parsed": {"type": "closeAccount", "info": {"account": "TMPwsol", "destination": dst}}}]}}}
+
+
 def other(wallet, ts):
-    """A tx touching `wallet` that is not a plain SOL transfer (swap etc.)."""
-    return {"blockTime": ts, "meta": {"err": None}, "transaction": {"message": {"accountKeys": [wallet], "instructions": []}}}
+    """A tx touching `wallet` with no SOL coming in (swap out, fees...)."""
+    return {"blockTime": ts, "meta": {"err": None, "preBalances": [100], "postBalances": [90]},
+            "transaction": {"signatures": [f"o{wallet}@{ts}"], "message": {"accountKeys": [wallet], "instructions": []}}}
 
 
 class Chain:
@@ -24,7 +33,7 @@ class Chain:
         for t in txs:
             ws = {k for k in (t["transaction"]["message"]["accountKeys"])}
             for ix in t["transaction"]["message"]["instructions"]:
-                info = ix["parsed"]["info"]; ws |= {info["source"], info["destination"]}
+                info = ix["parsed"]["info"]; ws |= {v for k, v in info.items() if k in ("source", "destination")}
             for w in ws: self.by.setdefault(w, []).append(t)
     def _gtfa_pages(self, a, since, until, sort, cap):
         xs = [t for t in self.by.get(a, []) if (since is None or t["blockTime"] >= since) and (until is None or t["blockTime"] <= until)]
@@ -47,8 +56,27 @@ def test_sol_transfers_only_system_program():
 
 def test_first_funder_is_earliest_and_respects_as_of():
     h = Chain([tx("X", "W", T - 50), tx("Y", "W", T - 100), tx("Z", "W2", T + 10)])
-    assert first_funder(h, "W", T) == "Y"
-    assert first_funder(h, "W2", T) is None              # only transfer is after T: look-ahead ignored
+    assert first_funder(h, "W", T) == ("Y", True)
+    assert first_funder(h, "W2", T) == (None, False)     # only funding is after T: look-ahead ignored
+
+
+def test_amendment1_fee_payer_of_wsol_close_or_stake_withdraw_is_the_funder():
+    h = Chain([unwrap("A6N2", "C", T - 300), other("C", T - 200)])
+    assert first_funder(h, "C", T) == ("A6N2", True)
+
+
+def test_amendment1_tie_break_by_signature():
+    h = Chain([tx("Z", "W", T - 100, sig="b"), tx("Y", "W", T - 100, sig="a")])
+    assert first_funder(h, "W", T) == ("Y", True)
+
+
+def test_amendment1_self_paid_increase_is_no_funder_and_not_hidden(tmp_path):
+    t = {"blockTime": T - 100, "meta": {"err": None, "preBalances": [5, 0], "postBalances": [9, 0]},
+         "transaction": {"signatures": ["s"], "message": {"accountKeys": ["C", "POOL"], "instructions": []}}}
+    h = Chain([t])
+    assert first_funder(h, "C", T) == (None, True)
+    ff = funder_facts(h, make_index(tmp_path, [], []), "C", T)
+    assert ff["origin"] == "self" and not ff["cond_hidden"] and not ff["flag_b"]
 
 
 def test_index_incremental_and_time_filters(tmp_path):
@@ -63,23 +91,23 @@ def test_index_incremental_and_time_filters(tmp_path):
 
 
 def test_two_single_use_hops_and_hidden_origin(tmp_path):
-    # creator C <- H1 <- H2, H2 got SOL only by a swap: chain 2 (cond 1) and hidden (cond 2)
+    # creator C <- H1 <- H2, H2 never had native SOL come in: chain 2 (cond 1) and hidden (cond 2)
     idx = make_index(tmp_path, [], [])
     h = Chain([other("H2", T - 2400), tx("H2", "H1", T - 1800), tx("H1", "C", T - 600)])
     ff = funder_facts(h, idx, "C", T)
     assert ff["chain"] == 2 and ff["chain_age_min"] == 40 and ff["origin"] == "hidden"
     assert ff["cond_chain"] and ff["cond_hidden"] and not ff["cond_serial"] and ff["flag_b"]
     card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
-    assert "⚠️ 🔗 Creator's SOL came through 2 single-use wallets created 40 min before launch, and the original source is hidden" in card
+    assert "⚠️ 🔗 Creator's SOL came through 2 single-use wallets created 40 min before launch, and no SOL visibly came into the first of them" in card
 
 
 def test_hidden_at_creator_itself(tmp_path):
-    # creator has no plain SOL transfer at all -> top wallet = creator, no funder -> Flag B (cond 2)
+    # creator never had native SOL come in before T -> top wallet = creator, hidden -> Flag B (cond 2)
     idx = make_index(tmp_path, [], [])
     h = Chain([other("C", T - 300)])
     ff = funder_facts(h, idx, "C", T)
     assert ff["chain"] == 0 and ff["cond_hidden"] and ff["flag_b"]
-    assert "⚠️ 🔗 Creator's wallet got no plain SOL transfer before launch" in render_card({"mint": "X" * 40 + "pump", "age_min": 1, **ff}, "en", False)
+    assert "⚠️ 🔗 No SOL visibly came into the creator's wallet before launch" in render_card({"mint": "X" * 40 + "pump", "age_min": 1, **ff}, "en", False)
 
 
 def test_serial_source_counts_only_before_T(tmp_path):
