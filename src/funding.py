@@ -1,16 +1,17 @@
 """Funding chain of a token creator — the code behind Flag B.
 
-Rules: research/PREREG_flags_2026-12.md (v1.2.1, registered 2026-12-13 23:47 UTC). The card and the Flag B
+Rules: research/PREREG_flags_2026-12.md (v1.2.1, registered 2026-12-13 23:47 UTC) + amendment 1. The card and the Flag B
 collector both call `funder_facts`; the collector passes as_of = T (token creation), the card as_of = now.
 
 Definitions (from the registered rules):
   fresh        first transaction < 24 h before as_of
-  funder       sender of the earliest plain SOL transfer (System Program `transfer`) into the wallet, <= as_of
+  funder       (amendment 1) fee payer of the earliest tx <= as_of that raised the wallet's native SOL balance;
+               none if self-paid
   single-use   in the 48 h before as_of, besides the next wallet down the chain, sent SOL to at most one other wallet
   chain        from the creator, step to its funder while that funder is fresh and single-use, at most 3 steps;
                top wallet = last wallet reached; chain length = steps taken
   source       funder of the top wallet; if it sent SOL to > 200 wallets in 48 h it is an exchange/service
-Flag B = chain >= 2  OR  top wallet has no funder  OR  serial source (recipients launched >= 5 tokens before
+Flag B = chain >= 2  OR  top wallet has no native-SOL increase before as_of (amendment 1)  OR  serial source (recipients launched >= 5 tokens before
 as_of, none graduated before as_of).
 """
 import json, threading, time
@@ -20,7 +21,6 @@ HIGH_VOLUME = 200          # source paying more wallets than this in 48 h = exch
 FRESH_H = 24
 MAX_HOPS = 3
 SERIAL_MIN_TOKENS = 5
-FIRST_TX_SCAN = 20         # earliest transactions of a wallet scanned for its first plain SOL transfer
 H48 = 48 * 3600
 
 
@@ -43,12 +43,40 @@ def sol_transfers(tx):
             yield info["source"], info["destination"], lam
 
 
+def _keys(tx):
+    return [k.get("pubkey") if isinstance(k, dict) else k for k in ((tx.get("transaction") or {}).get("message") or {}).get("accountKeys") or []]
+
+
+def native_increase(tx, wallet):
+    """True when `wallet`'s native SOL balance went up in this tx (pre/postBalances; token balances ignored)."""
+    meta = tx.get("meta") or {}
+    if meta.get("err") is not None: return False
+    keys = _keys(tx)
+    if wallet not in keys: return False
+    i = keys.index(wallet); pre, post = meta.get("preBalances") or [], meta.get("postBalances") or []
+    return i < len(pre) and i < len(post) and post[i] > pre[i]
+
+
+def funding_tx(h, wallet, as_of, cap=5000):
+    """Earliest tx (block time, then first signature) with block time <= as_of that raised `wallet`'s native SOL.
+    Amendment 1: the wallet's full visible history up to as_of is searched (cap only guards runaway wallets)."""
+    best = None
+    for tx in h._gtfa_pages(wallet, None, as_of, "asc", cap):
+        bt = int(tx.get("blockTime") or 0)
+        if best is not None and bt > best[0]: break
+        if native_increase(tx, wallet):
+            sig = ((tx.get("transaction") or {}).get("signatures") or [""])[0]
+            if best is None or (bt, sig) < best[:2]: best = (bt, sig, tx)
+    return best[2] if best else None
+
+
 def first_funder(h, wallet, as_of):
-    """Sender of the earliest plain SOL transfer into `wallet` with block time <= as_of, else None."""
-    for tx in h._gtfa_pages(wallet, None, as_of, "asc", FIRST_TX_SCAN):
-        for src, dst, _ in sol_transfers(tx):
-            if dst == wallet and src != wallet: return src
-    return None
+    """Amendment 1: fee payer of the earliest native-SOL-increasing tx (<= as_of); None if self-paid or none.
+    -> (funder or None, has_increase)"""
+    tx = funding_tx(h, wallet, as_of)
+    if tx is None: return None, False
+    payer = (_keys(tx) or [None])[0]
+    return (payer if payer and payer != wallet else None), True
 
 
 def first_ts(h, wallet):
@@ -123,9 +151,9 @@ def funder_facts(h, index, creator, as_of, launched=None):
     t0 = launched or as_of
     first_c = first_ts(h, creator)
     if first_c is None or t0 - first_c >= FRESH_H * 3600: return None
-    w, chain, oldest, source, child = creator, 0, None, None, None
+    w, chain, oldest, source, has_increase = creator, 0, None, None, True
     while True:
-        f = first_funder(h, w, as_of)
+        f, has_increase = first_funder(h, w, as_of)
         if not f: break                                              # top wallet w has no funder
         wallets, truncated = funded_wallets(h, f, as_of - H48, as_of)
         busy = truncated or len(wallets) > HIGH_VOLUME
@@ -141,7 +169,7 @@ def funder_facts(h, index, creator, as_of, launched=None):
         source = {"wallet": f, "busy": busy, "recipients": wallets}
         break
     out = {"chain": chain, "chain_age_min": oldest, "top_has_funder": source is not None,
-           "origin": "hidden" if source is None else ("busy" if source["busy"] else "hub"),
+           "origin": ("hidden" if not has_increase else "self") if source is None else ("busy" if source["busy"] else "hub"),
            "funder_busy": bool(source and source["busy"] and chain == 0)}
     sib_tokens, sib_grad, sib_creators = 0, 0, 0
     if source and not source["busy"]:
@@ -152,7 +180,7 @@ def funder_facts(h, index, creator, as_of, launched=None):
             sib_tokens += len(toks)
             sib_grad += sum(1 for m in toks if index.graduated(m, before=t0))
     out.update(sib_creators=sib_creators, sib_tokens=sib_tokens, sib_grad=sib_grad)
-    c1, c2 = chain >= 2, source is None
+    c1, c2 = chain >= 2, source is None and not has_increase          # amendment 1: hidden = no SOL increase at all
     c3 = bool(source and not source["busy"] and sib_tokens >= SERIAL_MIN_TOKENS and sib_grad == 0)
     out.update(cond_chain=c1, cond_hidden=c2, cond_serial=c3, flag_b=c1 or c2 or c3)
     return out
