@@ -15,7 +15,9 @@ PAGE = """<!doctype html><html lang="{html_lang}"><head><meta charset="utf-8">
 <meta name="description" content="Free pump.fun token check from public Solana data: creator history, funding chain, path to graduation, early buyers.">
 <meta property="og:title" content="SIGNAL check — pump.fun token facts"><meta property="og:type" content="website">
 <meta property="og:description" content="Creator history, funding chain, path to graduation and early buyers, from public Solana data. Not advice.">
-<meta property="og:image" content="https://signalcheck.duckdns.org/icon.png"><meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://signalcheck.duckdns.org/static/og.png"><meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630"><meta property="og:image:alt" content="SIGNAL: pump.fun token check. Facts first. Then decide.">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://signalcheck.duckdns.org/static/og.png">
 <meta name="theme-color" content="#020b0a">
 <style>
 @font-face{{font-family:SG;font-weight:700;font-display:swap;src:url(/static/space-grotesk-latin-700-normal.woff2) format("woff2")}}

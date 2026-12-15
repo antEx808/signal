@@ -118,3 +118,11 @@ def test_card_language_fallback_and_note():
         S.render_card = orig
     withmint = S.render('a"<b', "x", "en")
     assert "mint=a%22%3Cb" in withmint and 'a"<b' not in withmint
+
+
+def test_og_preview_image():
+    from src.web.server import render, static_file
+    page = render("", "", "en")
+    assert 'content="https://signalcheck.duckdns.org/static/og.png"' in page and "summary_large_image" in page
+    data, ctype = static_file("/static/og.png")
+    assert ctype == "image/png" and data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) < 300_000
