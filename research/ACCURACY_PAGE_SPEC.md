@@ -1,4 +1,4 @@
-# SIGNAL accuracy page — specification (draft v0.1, 2026-12-14)
+# SIGNAL accuracy page — specification (draft v0.2, 2026-12-14)
 
 Status: design for review. No code deployed. The page will only show data produced
 after this spec is fixed; any later change is a new version, old versions stay public.
@@ -7,8 +7,12 @@ after this spec is fixed; any later change is a new version, old versions stay p
 SIGNAL does not predict prices. Its flags are **risk claims about a launch**:
 "tokens like this one rarely graduate". The page measures whether that claim holds.
 
-- **Unit:** one pump.fun launch (mint), evaluated **as of T** (block time of its Create/CreateV2 tx).
-- **Outcome (primary, same as the pre-registration):** the token graduated (MigrateV2) within 48 h after T.
+- **Unit:** one pump.fun launch (mint). Times are UTC, taken from Solana block times (`blockTime`), never from our clocks.
+- **T (systematic sample):** block time of the mint's first Create/CreateV2 transaction; flags computed as of T.
+- **T (served cards):** the moment the card was served; flags as shown on the card.
+- **Graduation:** a MigrateV2 transaction for the mint by pump.fun's migration account, as recorded in our archive.
+- **Outcome (primary, same as the pre-registration):** graduated in (T, T + 48 h]. A served card for a token that
+  had already graduated at T is excluded (counted in the funnel).
 - **Why not "accuracy %":** only ~1–4 % of launches graduate, so "flag everything" would score ~97 %
   accuracy. Headline metrics are therefore relative, not accuracy.
 
@@ -18,36 +22,56 @@ SIGNAL does not predict prices. Its flags are **risk claims about a launch**:
 | **Systematic sample** (headline) | every launch for flags computable from the archive (Flag A); hourly hash sample (lowest sha256(mint), 84 eligible per UTC hour) for flags that need RPC (Flag B) | all headline numbers |
 | **Served cards** | every card the bot / website / API actually returned | shown separately; biased by what users chose to check |
 
+**Deduplication:** one row per mint per population. Systematic sample: by construction (first appearance).
+Served cards: the earliest card for a mint is the call; later views are counted, not scored.
+
+**Confirmatory vs exploratory (fixed now, before the test window closes):**
+- Confirmatory, exactly as pre-registered: Flag A on the full population @ 48 h; Flag B on the hash sample @ 48 h.
+- Everything else is **exploratory** and labelled so on the page: Flag A on the hash sample (like-for-like with B,
+  same tokens), a 24 h window (correlated with 48 h, not an independent check), per-week breakdowns, served cards.
+  No multiplicity correction; comparisons are descriptive; no "the flag works" claims from exploratory views.
+
 ## 3. States of a call (all shown, none hidden)
 - `pending` — 48 h window not closed yet (not counted in metrics).
 - `graduated` / `not_graduated` — resolved.
 - `excluded_gap` — the archive has a gap overlapping the 48 h window (count and list shown).
-- `failed_check` — the flag could not be computed (count shown; never silently dropped).
+- `failed_check` — the flag could not be computed (count shown; never silently dropped). Sensitivity bounds are shown:
+  the metrics recomputed with all failed checks treated as graduated, and as not graduated.
+- Receipt missing or late (OTS batch after the outcome window opened): the call is shown and **marked**, not excluded.
+
+**Funnel (always shown):** launches in period → in population → resolved → excluded, by reason (gap, failed check,
+already graduated at T, duplicate view).
 
 ## 4. Metrics (per flag, per window: last 7 d, last 30 d, all time)
 - 2×2 table: flagged / not flagged × graduated / not.
-- **Coverage** = share of launches flagged.
+- **Coverage** = share of launches flagged, with a Wilson 95 % CI.
+- **Graduates caught** = "of N graduates in the sample, M were flagged" (Wilson CI) — the plainest honest number.
 - **Relative risk** = P(graduate | flagged) / P(graduate | not flagged), with a 95 % bootstrap CI
   resampled **by creator** (10,000 draws, fixed seed).
 - **Misses** = flagged launches that graduated — listed individually with Solscan links.
 - Weekly series of the above, to show drift.
-- No metric is shown for fewer than 200 resolved launches in a cell; the page says "not enough data".
+- Data floors: proportions need ≥ 200 resolved launches in the group; **relative risk is not shown if the smaller of
+  the two graduate counts (flagged / not flagged) is < 10** — the page shows "not enough events" and the 2×2 table
+  with exact (Clopper–Pearson) CIs instead.
 
 ## 5. Receipts and reproducibility
 - Each day's evaluated calls are written to `accuracy/YYYY-MM-DD.jsonl` (mint, T, flags, code commit,
   outcome once resolved). The file's sha256 goes into a Merkle batch anchored with OpenTimestamps
   (Bitcoin) and committed to GitHub **before** the outcome window closes.
-- Header of the page: data cut-off (UTC), methodology version (this file's commit + sha256),
-  code commit, list of daily file hashes with their `.ots` receipts.
-- `python -m src.cli accuracy --data <dir> --as-of <UTC>` rebuilds the page's numbers exactly
-  from the public files. The same files are the open dataset (milestone M3).
+- Header of the page: data cut-off (UTC); **primary anchor: sha256 of the pre-registration file**
+  (research/PREREG_flags_2026-12.md, published before the test); this file's version + sha256; code commit;
+  list of daily file hashes with their `.ots` receipts.
+- `python -m src.cli accuracy --data <dir> --as-of <UTC>` rebuilds the page's numbers exactly from the public files:
+  standard library only (no third-party packages), deterministic ordering, fixed bootstrap seed, fixed rounding
+  (proportions 4 decimals, RR 3), and it prints a sha256 manifest of its output so anyone can compare byte for byte.
+  The same files are the open dataset (milestone M3).
 
 ## 6. Versioning and corrections
 - Rules change only by a new version of this file; the page shows which version produced each number.
 - Errors in data or code: public changelog entry with date, what was wrong, which numbers changed.
 - Served-card logs store only mint, time, card hash, code commit — no user identifiers.
 
-## 7. Open questions for review
-1. Should Flag A also be shown on the hash sample, for a like-for-like comparison with Flag B?
-2. Minimum cell size: 200 resolved launches — enough?
-3. Keep the 48 h window only, or add 24 h as an explicitly exploratory secondary view?
+## 7. Decisions (v0.2, from review)
+1. Flag A is also shown on the hash sample — exploratory, same tokens as Flag B.
+2. Floors: ≥ 200 resolved per group for proportions; RR only with ≥ 10 graduates in the smaller event cell.
+3. 24 h window added — exploratory only, labelled as correlated with 48 h.
