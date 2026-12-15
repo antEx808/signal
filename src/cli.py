@@ -52,6 +52,10 @@ def main(argv=None):
     ac.add_argument("--boot", type=int, default=10_000); ac.add_argument("--commit", default=None, help="default: git HEAD of this checkout")
     ac.add_argument("--out", default="accuracy.json"); ac.add_argument("--html", help="also write the page here")
     ac.add_argument("--demo", action="store_true", help="stamp the page DEMO (synthetic data)")
+    dx = sub.add_parser("dataset", help="open dataset: export from the archive, or validate a folder")
+    dx.add_argument("action", choices=["export", "validate"]); dx.add_argument("--out", required=True)
+    dx.add_argument("--archive", default="archive"); dx.add_argument("--start"); dx.add_argument("--as-of")
+    dx.add_argument("--commit", default="unknown")
     cs = sub.add_parser("creator-study", help="pre-registered creator-reputation study on the last 2 days")
     cs.add_argument("--out", default="creator_study.json")
     a = ap.parse_args(argv)
@@ -116,6 +120,18 @@ def main(argv=None):
             from src.web.accuracy_page import render
             Path(a.html).write_text(render(r, demo=a.demo)); print("page", a.html)
         return 0
+    if a.cmd == "dataset":
+        import calendar, json
+        from src.study import dataset as ds
+        if a.action == "export":
+            utc = lambda x: calendar.timegm(time.strptime(x, "%Y-%m-%dT%H" if "T" in x else "%Y-%m-%d"))
+            if not (a.start and a.as_of): sys.exit("export needs --start and --as-of")
+            m = ds.export(a.archive, a.out, utc(a.start), utc(a.as_of), a.commit)
+            print("files", len(m["files"]), "schema", m["schema_version"])
+        v = ds.validate(a.out)
+        print("rows", v["rows"], "errors", len(v["errors"]))
+        for e in v["errors"][:20]: print(" ", e)
+        return 1 if v["errors"] else 0
     if a.cmd == "creator-study":
         from src.study.creator_rep import run
         r = run(_rpc(12), int(time.time()), a.out, log=lambda m: print(m, flush=True))

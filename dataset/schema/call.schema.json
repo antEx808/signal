@@ -1,0 +1,61 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "SIGNAL call row",
+ "type": "object",
+ "required": [
+  "pop",
+  "mint",
+  "creator",
+  "T",
+  "flags",
+  "check"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "pop": {
+   "enum": [
+    "full",
+    "sample",
+    "served"
+   ]
+  },
+  "mint": {
+   "type": "string",
+   "minLength": 32,
+   "maxLength": 50
+  },
+  "creator": {
+   "type": "string",
+   "minLength": 32,
+   "maxLength": 50
+  },
+  "T": {
+   "type": "integer",
+   "minimum": 1600000000
+  },
+  "flags": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "A": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    },
+    "B": {
+     "type": [
+      "boolean",
+      "null"
+     ]
+    }
+   }
+  },
+  "check": {
+   "enum": [
+    "ok",
+    "failed"
+   ]
+  }
+ }
+}
