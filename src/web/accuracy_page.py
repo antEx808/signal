@@ -85,7 +85,7 @@ def render(res, demo=False, corrections=None):
     ref = ref if len(ref) >= 7 and all(c in "0123456789abcdef" for c in ref) else "main"
     link = lambda path: f'<a href="{REPO}/blob/{_e(ref)}/{_e(path)}">{_e(path)}</a>'
     as_of_arg = time.strftime("%Y-%m-%dT%H", time.gmtime(res["as_of"]))
-    cmd = f"git clone {REPO} && cd signal && git checkout {ref} && python3 -m src.cli accuracy --data &lt;data&gt; --as-of {as_of_arg} --boot {mf.get('n_boot')}"
+    cmd = f"git clone {REPO} && cd signal && git checkout {ref} && python3 -m src.cli accuracy --data &lt;dataset folder&gt; --as-of {as_of_arg} --boot {mf.get('n_boot')}"
     corr = "".join(f"<li><b>{_e(c['date'])}</b> {_e(c['text'])}</li>" for c in (corrections or [])) or "<li>No corrections yet.</li>"
     banner = '<div class=demo>DEMO — synthetic data, not real results</div>' if demo else ""
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8>
@@ -120,9 +120,11 @@ and unflagged launches graduated, and every flagged launch that graduated anyway
 Served cards are a different population with a different start time and are not comparable with the checks above.</p>
 <details><summary>Show exploratory views (last 30 days)</summary>{''.join(_card(e, False) for e in pick(res['exploratory'], '30d'))}</details>
 <h2>Anchors</h2>
-<table>{anchors}<tr><td>input files</td><td>{len(mf.get('inputs', {}))} (sha256 in accuracy.json)</td></tr></table>
+<table>{anchors}<tr><td>input files</td><td>{len(mf.get('inputs', {}))} read (sha256 in accuracy.json); {mf.get('files_after_as_of_not_read', 0)} later files not read</td></tr></table>
+<p class=muted>Reproducibility: point estimates match on any Python version; bootstrap intervals match byte for byte on the same Python minor version ({_e(str(mf.get('python')))}).</p>
 <p class=muted><a href="accuracy.json">accuracy.json</a> · methodology: {link("research/ACCURACY_PAGE_SPEC.md")} · pre-registration: {link("research/PREREG_flags_2026-12.md")}</p>
-<p class=muted>code_commit is the single commit used for both the numbers and this page. Rebuild and compare output_sha256:</p>
+<p class=muted>code_commit is the single commit used for both the numbers and this page. Input data: the SIGNAL open
+dataset (daily launch and graduation files, see the dataset README). Rebuild and compare output_sha256:</p>
 <pre class=cmd>{cmd}</pre>
 <h2>Corrections</h2><ul>{corr}</ul>
 </main></body></html>"""

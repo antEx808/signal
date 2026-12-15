@@ -140,3 +140,14 @@ def test_page_escapes_and_demo_banner(tmp_path):
     assert "<script>" not in html and "&lt;b&gt;x&lt;/b&gt;" in html
     assert "DEMO — synthetic data" in html and "<script" not in html.lower()
     assert "DEMO" not in render(r, demo=False)
+
+
+def test_files_after_as_of_are_not_read(tmp_path):
+    T = D0 + 86400
+    write_rows(tmp_path, "calls", [{"pop": "full", "mint": "apump", "creator": "c", "T": T, "flags": {"A": False}, "check": "ok"}])
+    write_rows(tmp_path, "calls", [{"pop": "full", "mint": "bpump", "creator": "c", "T": T + 30 * 86400, "flags": {"A": False}, "check": "ok"}])
+    write_rows(tmp_path, "graduations", [{"mint": "bpump", "ts": T + 30 * 86400 + 60}])
+    as_of = T + 5 * 86400
+    r = acc.compute(tmp_path, as_of, n_boot=20)
+    assert r["manifest"]["files_after_as_of_not_read"] == 2
+    assert all(day(as_of) >= k.split("/")[1][:10] for k in r["manifest"]["inputs"])

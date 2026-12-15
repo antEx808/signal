@@ -102,15 +102,19 @@ def _jsonl(path):
     return out
 
 
-def load(data_dir):
+def load(data_dir, as_of=None):
+    """Reads only daily files dated on or before the as-of day; later files are not opened at all."""
     root = Path(data_dir)
-    inputs = {}
+    inputs, skipped = {}, 0
+    last_day = None if as_of is None else __import__("time").strftime("%Y-%m-%d", __import__("time").gmtime(as_of))
     calls = []
     for f in sorted((root / "calls").glob("*.jsonl")):
+        if last_day and f.stem > last_day: skipped += 1; continue
         rel = f"calls/{f.name}"; inputs[rel] = hashlib.sha256(f.read_bytes()).hexdigest()
         for r in _jsonl(f): r["_file"] = rel; calls.append(r)
     grads = {}
     for f in sorted((root / "graduations").glob("*.jsonl")):
+        if last_day and f.stem > last_day: skipped += 1; continue
         inputs[f"graduations/{f.name}"] = hashlib.sha256(f.read_bytes()).hexdigest()
         for g in _jsonl(f):
             m, t = g.get("mint"), int(g.get("ts") or 0)
@@ -122,7 +126,7 @@ def load(data_dir):
             inputs[name] = hashlib.sha256(p.read_bytes()).hexdigest()
             extra[name] = json.loads(p.read_text())
     return {"calls": calls, "grads": grads, "gaps": [tuple(g) for g in extra.get("gaps.json", [])],
-            "receipts": extra.get("receipts.json", {}), "inputs": inputs}
+            "receipts": extra.get("receipts.json", {}), "inputs": inputs, "skipped_after_as_of": skipped}
 
 
 # ---------- one evaluation ----------
@@ -207,7 +211,7 @@ def _rl(v, d):
 
 
 def compute(data_dir, as_of, code_commit="unknown", spec_path=None, prereg_path=None, n_boot=10_000, seed=SEED):
-    data = load(data_dir)
+    data = load(data_dir, as_of)
     res = {"as_of": as_of, "confirmatory": [], "exploratory": []}
     for kind, specs in (("confirmatory", CONFIRMATORY), ("exploratory", EXPLORATORY)):
         for pop, flag, hours in specs:
@@ -217,7 +221,8 @@ def compute(data_dir, as_of, code_commit="unknown", spec_path=None, prereg_path=
                 res[kind].append(e)
     body = json.dumps(res, sort_keys=True, separators=(",", ":"))
     sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest() if p and Path(p).exists() else None
-    res["manifest"] = {"inputs": dict(sorted(data["inputs"].items())), "code_commit": code_commit,
+    res["manifest"] = {"inputs": dict(sorted(data["inputs"].items())),
+                       "files_after_as_of_not_read": data["skipped_after_as_of"], "code_commit": code_commit,
                        "spec_sha256": sha(spec_path), "prereg_sha256": sha(prereg_path), "seed": seed,
                        "n_boot": n_boot, "python": platform.python_version(),
                        "reproducibility": "point estimates on any Python; bootstrap CIs byte-exact on the same Python minor version", "output_sha256": hashlib.sha256(body.encode()).hexdigest()}
