@@ -14,7 +14,7 @@ Definitions (from the registered rules):
 Flag B = chain >= 2  OR  top wallet has no native-SOL increase before as_of (amendment 1)  OR  serial source (recipients launched >= 5 tokens before
 as_of, none graduated before as_of).
 """
-import json, threading, time
+import calendar, json, threading, time
 from pathlib import Path
 
 HIGH_VOLUME = 200          # source paying more wallets than this in 48 h = exchange/service
@@ -101,6 +101,20 @@ class CreatorIndex:
         self.root, self.days, self.clock = Path(root), days, clock
         self.by_creator, self.grads, self.offsets = {}, {}, {}
         self.lock = threading.Lock()
+        self._pruned = 0.0
+
+    def _prune(self):
+        """Drop launches and graduations older than the window, so memory stays flat
+        (the index used to grow by ~10-15 MB/day per process). Same horizon as the
+        initial load, so a long-running process and a fresh restart see the same data."""
+        keep = time.strftime("%Y-%m-%d", time.gmtime(self.clock() - self.days * 86400))
+        cut = calendar.timegm(time.strptime(keep, "%Y-%m-%d"))   # same whole-day horizon as the initial load
+        for c in list(self.by_creator):
+            d = {m: t for m, t in self.by_creator[c].items() if t >= cut}
+            if d: self.by_creator[c] = d
+            else: del self.by_creator[c]
+        self.grads = {m: t for m, t in self.grads.items() if t >= cut}
+        self.offsets = {f: o for f, o in self.offsets.items() if Path(f).stem >= keep}
 
     def _read_new(self, kind):
         d = self.root / kind
@@ -128,6 +142,8 @@ class CreatorIndex:
                     if m not in d or t < d[m]: d[m] = t
             for r in self._read_new("graduations"):
                 if r.get("mint"): self.grads.setdefault(r["mint"], int(r.get("ts") or 0))
+            if self.clock() - self._pruned >= 3600:
+                self._prune(); self._pruned = self.clock()
         return self
 
     def tokens_of(self, wallet, before=None, since=None):

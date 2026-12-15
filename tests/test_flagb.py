@@ -153,3 +153,20 @@ def test_index_keeps_earliest_ts(tmp_path):
                                   {"mint": "zpump", "creator": "Z", "ts": H0 + 5}])
     idx = CreatorIndex(tmp_path, clock=lambda: H0).refresh()
     assert idx.tokens_of("Z") == {"zpump": H0 + 5}
+
+
+def test_index_prunes_old_entries_and_matches_fresh_load(tmp_path):
+    day = 86400
+    rows = [{"mint": f"old{i}pump", "creator": "O", "ts": H0 + i} for i in range(5)]
+    rows += [{"mint": "newpump", "creator": "N", "ts": H0 + 9 * day}]
+    write(tmp_path, "creations", rows)
+    write(tmp_path, "graduations", [{"mint": "old0pump", "ts": H0 + 10}, {"mint": "newpump", "ts": H0 + 9 * day + 5}])
+    now = {"t": H0 + 100}
+    idx = CreatorIndex(tmp_path, days=7, clock=lambda: now["t"]).refresh()
+    assert len(idx.tokens_of("O")) == 5 and idx.graduated("old0pump")
+    now["t"] = H0 + 9 * day + 60                 # 9 days later the old launches leave the window
+    idx.refresh()
+    assert idx.tokens_of("O") == {} and "O" not in idx.by_creator and not idx.graduated("old0pump")
+    assert idx.tokens_of("N") == {"newpump": H0 + 9 * day} and idx.graduated("newpump")
+    fresh = CreatorIndex(tmp_path, days=7, clock=lambda: now["t"]).refresh()
+    assert fresh.by_creator == idx.by_creator and fresh.grads == idx.grads   # restart == long run

@@ -46,7 +46,8 @@ def make_index(tmp_path, rows, grads):
     day = time.strftime("%Y-%m-%d", time.gmtime())
     (tmp_path / "creations" / f"{day}.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
     (tmp_path / "graduations" / f"{day}.jsonl").write_text("".join(json.dumps(g) + "\n" for g in grads))
-    return CreatorIndex(tmp_path, clock=lambda: time.time()).refresh()
+    # clock near the synthetic T (as in production, where launch times are recent)
+    return CreatorIndex(tmp_path, clock=lambda: T + 3600).refresh()
 
 
 def test_sol_transfers_only_system_program():
