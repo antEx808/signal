@@ -101,3 +101,13 @@ def test_snapshot_boundary_and_manifest(tmp_path):
     bad = json.loads((tmp_path / "o" / "dataset.json").read_text()); bad["snapshot_id"] = "nope"
     (tmp_path / "o" / "dataset.json").write_text(json.dumps(bad))
     assert any("does not match" in e for e in ds.validate(tmp_path / "o")["errors"])
+
+
+def test_corrections_do_not_change_snapshot_id(tmp_path):
+    archive(tmp_path / "a")
+    m = ds.export(tmp_path / "a", tmp_path / "o", H0, H0 + 40 * 3600)
+    (tmp_path / "o" / "corrections.json").write_text('[{"date":"2027-01-05"}]')
+    again = json.loads((tmp_path / "o" / "dataset.json").read_text())
+    assert again["snapshot_id"] == m["snapshot_id"] and "corrections.json" not in again["files"]
+    assert len(m["snapshot_id"].split("-")[-1]) == 16
+    assert ds.snapshot_hash({"b": "1", "a": "2"}) == ds.snapshot_hash({"a": "2", "b": "1"})

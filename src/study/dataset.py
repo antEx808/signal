@@ -33,6 +33,12 @@ def _read(dirpath, last_day):
     return out
 
 
+def snapshot_hash(files):
+    """Canonical: the {path: sha256} map with keys sorted, compact JSON (no spaces), UTF-8, then sha256.
+    corrections.json is never part of it, so adding a correction never changes an existing snapshot_id."""
+    return hashlib.sha256(json.dumps(dict(sorted(files.items())), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def flag_a(prior, grads, t):
     """Registered rule: >= 3 other launches by the creator in the 48 h before T, none graduated before T."""
     return len(prior) >= 3 and not any(pm in grads and grads[pm] < t for _, pm in prior)
@@ -90,9 +96,9 @@ def export(archive_dir, out_dir, start, as_of, code_commit="unknown"):
     gp = out / "gaps.json"; gp.write_text(json.dumps([list(g) for g in gaps]))
     files["gaps.json"] = hashlib.sha256(gp.read_bytes()).hexdigest()
     files = dict(sorted(files.items()))
-    content = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
+    content = snapshot_hash(files)
     manifest = {"schema_version": SCHEMA_VERSION, "as_of": as_of, "start": start, "code_commit": code_commit,
-                "snapshot_id": time.strftime("%Y-%m-%dT%H%MZ", time.gmtime(as_of)) + "-" + content[:12],
+                "snapshot_id": time.strftime("%Y-%m-%dT%H%MZ", time.gmtime(as_of)) + "-" + content[:16],
                 "source": "solana-public-chain-via-shyft-rpc", "license": LICENSE,
                 "events_after_as_of_dropped": dropped, "files": files}
     (out / "dataset.json").write_text(json.dumps(manifest, indent=1, sort_keys=True))

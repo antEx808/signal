@@ -15,8 +15,9 @@ graduations/YYYY-MM-DD.jsonl one row per graduation                (schema/gradu
 gaps.json                    archive gaps [[start, end], ...]      (UTC seconds; may be empty)
 receipts.json                OpenTimestamps batch time per daily file
 accuracy.json                numbers shown on the page             (python -m src.cli accuracy)
-corrections.json             append-only list of corrections       (schema/correction.schema.json)
 ```
+`corrections.json` lives **outside** every snapshot (`/v1/corrections.json`, append-only) and is not part of any
+snapshot hash, so recording an error never changes a published snapshot.
 Daily files are named by the UTC day of the event's **block time**. All times are UTC seconds from Solana block times.
 
 **Snapshot boundary.** A snapshot with `as_of` never contains anything after it: files dated after the as-of day are
@@ -56,11 +57,15 @@ Every snapshot lives at an immutable path; `current` only points to the latest o
 
 Read-only, no key. Headers: `Content-Type: application/json` or `application/x-ndjson` (.jsonl),
 `Access-Control-Allow-Origin: *`, `Cache-Control: public, max-age=31536000, immutable` for snapshots,
-`no-cache` for `current` and corrections. `snapshot_id` = as-of time + first 12 hex of the hash of all file hashes.
+`no-cache` for `current` and corrections. `snapshot_id` = as-of time (`YYYY-MM-DDTHHMMZ`) + the first 16 hex of the snapshot hash. Snapshot hash = sha256 of
+the `{path: sha256}` map of the snapshot's files, keys sorted, serialized as compact JSON (`,` and `:` with no spaces),
+UTF-8.
 
 ## License and citation
 - Data: **CC BY 4.0** (proposed). Code: MIT.
 - Source: public Solana blockchain data, collected via Shyft RPC.
+- Redistribution of derived data: **pending confirmation with Shyft** (asked 2026-12-14); no final snapshot is
+  published before their answer.
 - Cite as: `SIGNAL open dataset, snapshot <snapshot_id>, CC BY 4.0`.
 
 ## Implementation notes
