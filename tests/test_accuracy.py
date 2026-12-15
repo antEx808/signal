@@ -126,4 +126,4 @@ def test_misses_listed_and_funnels_uniform(tmp_path):
     assert e["misses"] == [{"mint": "mpump", "T": T, "graduated_at": T + 3600, "creator": "c"}]
     keys = {tuple(x["funnel"]) for x in r["confirmatory"] + r["exploratory"]}
     assert keys == {acc.FUNNEL_KEYS}
-    assert r["manifest"]["python"] and "reproduc" in r["manifest"]["reproducibility"]
+    assert r["manifest"]["python"] and "byte-exact" in r["manifest"]["reproducibility"]
