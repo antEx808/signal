@@ -65,5 +65,5 @@ def card_html(f, lang="en"):
         body = "".join(f"<p>{e(l)}</p>" for l in lines)
         cells.append(f'<div class="cb{" warn" if warn else ""}"><div class="ct">{e(t[key])}</div>{bar}{body}</div>')
     foot = (f'<div class="cf"><a class="btn" href="https://solscan.io/token/{e(mint)}" rel="noopener">{e(t["solscan"])} ↗</a>'
-            f'<span>{e(t["past"])}</span></div>')
+            f'<span>{e(t["past"])} {e(t["nfa"])}.</span></div>')
     return f'<div class="card">{head}<div class="cg">{"".join(cells)}</div>{foot}</div>'

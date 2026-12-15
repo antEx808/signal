@@ -75,7 +75,7 @@ def test_instant_graduation_and_creator_sold_flags():
     card = c.check(MINT, "ru")
     assert "через 10 с после создания" in card and "продал" in card and "не совет" not in card
     en = c.check(MINT)
-    assert "Graduated 10 s after creation" in en and "Creator already sold" in en
+    assert "Graduated 10 s after creation: the whole curve was bought within 10 s" in en and "Creator's wallet sold" in en
 
 def test_same_second_and_serial_self_buyouts():
     from src.bot.telegram_bot import render_card
@@ -85,7 +85,12 @@ def test_same_second_and_serial_self_buyouts():
     assert "same second it was created" in en and "12 of those 12 graduated within a minute" in en
     assert "creator bought 86.07 SOL at launch, 6 wallets bought in the first second" in en
     ru = render_card(f, "ru", disclaimer=False)
-    assert "в ту же секунду" in ru and "серийные выкупы" in ru
+    assert "в ту же секунду" in ru and "вышли на биржу в первую минуту после создания" in ru
+    # facts with numbers and time only: no guesses about who bought or why (audit 15.12)
+    for text in (en, ru):
+        for word in ("self-buyout", "never had a chance", "linked wallets", "snipers", "серийные выкупы",
+                     "связанные кошельки", "не успевал", "снайперы"):
+            assert word not in text
 
 def test_plural():
     from src.bot.telegram_bot import plural
