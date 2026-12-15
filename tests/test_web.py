@@ -13,7 +13,7 @@ def test_answer_flow_and_escaping():
     s, body = answer("", "1.1.1.1", C(), lim); assert s == 200 and "<pre>" not in body
     s, body = answer("mint=hello", "1.1.1.1", C(), lim); assert "look like a Solana" in body
     s, body = answer("mint=" + MINT + "<script>", "1.1.1.1", C(), lim)
-    assert s == 200 and "&lt;script&gt;" not in body.split("<pre>")[1] and "<script>" not in body and "first launch" in body
+    assert s == 200 and "<script>" not in body and "first launch" in body and 'class="card"' in body
     s, body = answer("mint=" + MINT + "&lang=ru", "1.1.1.1", C(), lim)
     assert C.n == 1 and "первый запуск" in body and 'lang="ru"' in body          # same cached facts, Russian
     s, body = answer("mint=" + MINT, "1.1.1.1", C(), lim); assert s == 200 and C.n == 1   # cached, no limit hit
@@ -98,26 +98,39 @@ def test_all_languages_complete_and_render():
 
 
 def test_card_language_fallback_and_note():
-    from src.web.server import Limits, answer
+    from src.web.server import Limits, answer, render
+    FACTS = {"mint": "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU", "age_min": 180, "creator_kind": "serial_fail",
+             "n_other": 14, "g_other": 0, "truncated": False, "curve": [18.7, 0.22], "n_buyers": 9, "snipers": 5,
+             "dev_buy": 1.5, "dev_sold": 2.0}
     class C:
-        def facts(self, m): return {"creator_launches": 0}
-    MINT = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
-    import src.web.server as S
-    orig = S.render_card
-    S.render_card = lambda facts, lang, disclaimer=False: f"CARD[{lang}]"
-    try:
-        s, zh = answer("lang=zh&mint=" + MINT, "1.1.1.1", C(), Limits())
-        assert "CARD[en]" in zh and "代币卡片以英文显示" in zh
-        s, ru = answer("lang=ru&mint=" + MINT, "1.1.1.2", C(), Limits())
-        assert "CARD[ru]" in ru
-        s, bad = answer("lang=xx&mint=" + MINT, "1.1.1.3", C(), Limits())
-        assert "CARD[en]" in bad and 'lang="en"' in bad
-        s, de = answer("lang=de&mint=hello", "1.1.1.4", C(), Limits())
-        assert "Solana-Token-Adresse" in de and "englisch" not in de.lower().split("<pre>")[1][:200]
-    finally:
-        S.render_card = orig
-    withmint = S.render('a"<b', "x", "en")
+        def facts(self, m): return dict(FACTS, mint=m)
+    MINT = FACTS["mint"]
+    s, zh = answer("lang=zh&mint=" + MINT, "1.1.1.1", C(), Limits())
+    assert "创建者" in zh and "other tokens in 48 h" in zh and "代币卡片以英文显示" in zh      # zh titles, English lines + note
+    s, ru = answer("lang=ru&mint=" + MINT, "1.1.1.2", C(), Limits())
+    assert "Создатель" in ru and "ни один не вышел" in ru and "代币" not in ru
+    s, bad = answer("lang=xx&mint=" + MINT, "1.1.1.3", C(), Limits())
+    assert 'lang="en"' in bad and "Early buyers" in bad
+    s, de = answer("lang=de&mint=hello", "1.1.1.4", C(), Limits())
+    assert "Solana-Token-Adresse" in de and "Die Token-Karte" not in de                     # no card note on messages
+    withmint = render('a"<b', "x", "en")
     assert "mint=a%22%3Cb" in withmint and 'a"<b' not in withmint
+
+
+def test_card_blocks_match_bot_text():
+    from src.web.card import blocks, card_html
+    f = {"mint": "M" * 40 + "pump", "age_min": 61, "creator_kind": "serial_fail", "n_other": 14, "g_other": 0,
+         "truncated": True, "chain": 3, "chain_age_min": 40, "origin": "hidden", "flag_b": True,
+         "grad_min": 5, "grad_secs": 0, "n_buyers": 1, "snipers": 1, "dev_buy": 0.5, "dev_sold": 0.004}
+    b = {k: (lines, warn, prog) for k, lines, warn, prog in blocks(f, "en")}
+    assert list(b) == ["b_creator", "b_funding", "b_curve", "b_buyers"]
+    assert b["b_creator"][1] and b["b_creator"][0][0].startswith("≥14 other tokens")             # label moved to the title
+    assert b["b_funding"][1] and b["b_funding"][0][0].startswith("Creator's SOL came through 3")  # ⚠️🔗 stripped, warn kept
+    assert b["b_curve"] == (b["b_curve"][0], True, 1.0) and "same second" in b["b_curve"][0][1]
+    assert b["b_buyers"][1] and "<0.01" in b["b_buyers"][0][-1]
+    h = card_html(dict(f, mint='<x>"' + "M" * 40), "en")
+    assert "<x>" not in h and "&lt;x&gt;" in h and "solscan.io/token/" in h
+    assert blocks({"mint": "m", "age_min": 1}, "en") == []                                        # nothing known -> no blocks
 
 
 def test_og_preview_image():

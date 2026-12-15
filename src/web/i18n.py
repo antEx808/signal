@@ -347,3 +347,20 @@ T["ja"] = dict(
         "対象：直近約 2 日間に作成されたトークン。データは公開 Solana RPC から取得し、1 分程度遅れることがあります。",
         "Telegram でも：@signal_check_sol_bot（グループでは /check、inline ではどのチャットでも @signal_check_sol_bot とアドレスを入力）。JSON API：/api/check?mint=<アドレス>。",
         "しないこと：売買の助言、価格予想、取引は行いません。カードは過去の事実であり、予測ではありません。アカウント不要、リクエストログなし。"])
+
+
+# Token card block titles and labels (the card's own lines stay in CARD_LANGS).
+for _l, (_c, _f, _cu, _b, _so, _past, _cr) in {
+    'en': ('Creator', 'Funding', 'Curve', 'Early buyers', 'Open in Solscan', 'Facts about the past, not a forecast.', 'Created {t} ago'),
+    'es': ('Creador', 'Financiación', 'Curva', 'Primeros compradores', 'Abrir en Solscan', 'Hechos del pasado, no un pronóstico.', 'Creado hace {t}'),
+    'de': ('Ersteller', 'Finanzierung', 'Kurve', 'Frühe Käufer', 'In Solscan öffnen', 'Fakten aus der Vergangenheit, keine Prognose.', 'Erstellt vor {t}'),
+    'fr': ('Créateur', 'Financement', 'Courbe', 'Premiers acheteurs', 'Ouvrir dans Solscan', 'Des faits passés, pas une prévision.', 'Créé il y a {t}'),
+    'it': ('Creatore', 'Finanziamento', 'Curva', 'Primi acquirenti', 'Apri in Solscan', 'Fatti passati, non una previsione.', 'Creato {t} fa'),
+    'pt': ('Criador', 'Financiamento', 'Curva', 'Primeiros compradores', 'Abrir no Solscan', 'Fatos do passado, não uma previsão.', 'Criado há {t}'),
+    'pl': ('Twórca', 'Finansowanie', 'Krzywa', 'Pierwsi kupujący', 'Otwórz w Solscan', 'Fakty z przeszłości, nie prognoza.', 'Utworzony {t} temu'),
+    'tr': ('Oluşturucu', 'Finansman', 'Eğri', 'İlk alıcılar', "Solscan'de aç", 'Geçmişe dair gerçekler, tahmin değil.', '{t} önce oluşturuldu'),
+    'ru': ('Создатель', 'Финансирование', 'Кривая', 'Ранние покупатели', 'Открыть в Solscan', 'Факты о прошлом, а не прогноз.', 'Создан {t} назад'),
+    'zh': ('创建者', '资金来源', '曲线', '早期买家', '在 Solscan 中打开', '这是过去的事实，不是预测。', '创建于 {t} 前'),
+    'ja': ('作成者', '資金の出どころ', 'カーブ', '初期の購入者', 'Solscan で開く', '過去の事実であり、予測ではありません。', '{t} 前に作成'),
+}.items():
+    T[_l].update(b_creator=_c, b_funding=_f, b_curve=_cu, b_buyers=_b, solscan=_so, past=_past, created_ago=_cr)

@@ -8,6 +8,7 @@ import html, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 from src.bot.telegram_bot import find_mint, render_card
+from src.web.card import card_html
 from src.web.i18n import CARD_LANGS, HTML_LANG, LANGS, NAMES, T
 
 PAGE = """<!doctype html><html lang="{html_lang}"><head><meta charset="utf-8">
@@ -63,6 +64,15 @@ summary{{cursor:pointer;font-weight:600}} details ul{{padding-left:18px;margin:8
 .btn{{display:inline-block;text-decoration:none;border:1px solid var(--bd);border-radius:10px;padding:10px 16px;margin:6px 8px 0 0}}
 footer{{border-top:1px solid var(--ln)}} footer .wrap{{display:flex;flex-wrap:wrap;gap:10px 22px;padding:24px 20px 40px;font-size:14px;color:var(--dim)}}
 footer span{{margin-right:auto}}
+.card{{margin:24px 0 0;max-width:760px;border:1.5px solid var(--bd);border-radius:16px;background:var(--card);overflow:hidden}}
+.ch{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:14px 20px;border-bottom:1px solid var(--ln);font:500 14px JB,monospace}}
+.cm{{color:#cfeee0}} .ca{{color:var(--dim)}}
+.cg{{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
+.cb{{padding:16px 20px;border-bottom:1px solid var(--ln)}} .cb p{{margin:6px 0 0;color:var(--fg)}}
+.ct{{font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--dim);font-weight:600}}
+.cb.warn .ct{{color:#ffb4a8}} .cb.warn p:first-of-type{{color:#ffd2ca}}
+.bar{{height:10px;border-radius:5px;background:#0f3d2c;margin-top:10px;overflow:hidden}} .bar i{{display:block;height:100%;background:var(--acc)}}
+.cf{{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 20px;font-size:13px;color:var(--dim)}} .cf .btn{{margin:0;font-size:14px}}
 .lm{{position:relative;margin:0;padding:0;border:0;background:none;max-width:none}}
 .lm summary{{list-style:none;font:500 14px JB,monospace;color:var(--dim);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}}
 .lm summary::-webkit-details-marker{{display:none}}
@@ -198,10 +208,13 @@ def doc_page(path):
     return DOC_PAGE.format(title=html.escape(title), body=md_to_html(md))
 
 
-def render(mint_text, card_text, lang="en", card_is_message=False):
+def render(mint_text, card_text, lang="en", card_is_message=False, card_block=None):
     t, e = T[lang], html.escape
     card = ""
-    if card_text:
+    if card_block:
+        card = card_block
+        if t["card_note"]: card += f'<p class="small">{e(t["card_note"])}</p>'
+    elif card_text:
         card = f"<pre>{e(card_text)}</pre>"
         if t["card_note"] and not card_is_message: card += f'<p class="small">{e(t["card_note"])}</p>'
     mq = ("&amp;mint=" + e(quote(mint_text, safe=""))) if mint_text else ""
@@ -234,7 +247,9 @@ def answer(query, ip, checker, limits, log=print):
             log(f"check failed {mint[:8]}: {type(e).__name__}")
             return 200, render(mint, UI[lang]["fail"], lang, card_is_message=True)
     card_lang = lang if lang in CARD_LANGS else "en"
-    return 200, render(mint, render_card(facts, card_lang, disclaimer=False), lang)
+    if facts.get("not_found"):
+        return 200, render(mint, render_card(facts, card_lang, disclaimer=False), lang, card_is_message=True)
+    return 200, render(mint, "", lang, card_block=card_html(facts, lang))
 
 
 API_NOTE = "Information, not advice. Public Solana data; tokens created in the last ~2 days."
