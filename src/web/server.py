@@ -6,10 +6,11 @@ Error details go to the server log only."""
 import json, os, re
 import html, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
-from src.bot.telegram_bot import TEXT, find_mint, render_card
+from urllib.parse import parse_qs, quote, urlparse
+from src.bot.telegram_bot import find_mint, render_card
+from src.web.i18n import CARD_LANGS, HTML_LANG, LANGS, NAMES, T
 
-PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
+PAGE = """<!doctype html><html lang="{html_lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>SIGNAL check</title><link rel="icon" href="/icon.png">
 <meta name="description" content="Free pump.fun token check from public Solana data: creator history, funding chain, path to graduation, early buyers.">
 <meta property="og:title" content="SIGNAL check — pump.fun token facts"><meta property="og:type" content="website">
@@ -30,7 +31,7 @@ nav{{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:12px 0
 nav a{{color:#cfeee0;text-decoration:none;font-size:15px}} .links{{display:flex;gap:22px}} nav a:hover{{color:var(--acc)}}
 .brand{{display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--fg);font:700 20px/1 SG,system-ui,sans-serif;letter-spacing:1px}}
 .brand img{{width:34px;height:34px;border-radius:50%}}
-.lang{{font:500 14px JB,monospace;color:var(--dim)!important;border:1px solid var(--bd);border-radius:8px;padding:6px 10px}}
+
 .k{{font:500 14px JB,ui-monospace,monospace;letter-spacing:3px;color:var(--acc);text-transform:uppercase}}
 h1,h2{{font-family:SG,system-ui,sans-serif;line-height:1.08}}
 h1{{font-size:clamp(34px,6vw,58px);margin:14px 0}} h2{{font-size:clamp(26px,4vw,38px);margin:12px 0 24px}}
@@ -60,11 +61,17 @@ summary{{cursor:pointer;font-weight:600}} details ul{{padding-left:18px;margin:8
 .btn{{display:inline-block;text-decoration:none;border:1px solid var(--bd);border-radius:10px;padding:10px 16px;margin:6px 8px 0 0}}
 footer{{border-top:1px solid var(--ln)}} footer .wrap{{display:flex;flex-wrap:wrap;gap:10px 22px;padding:24px 20px 40px;font-size:14px;color:var(--dim)}}
 footer span{{margin-right:auto}}
-@media (max-width:700px){{.links{{order:3;width:100%;overflow-x:auto;gap:18px;scrollbar-width:none;padding-bottom:2px}} .links a{{white-space:nowrap;flex:0 0 auto}} section{{padding:44px 0}} .me img{{width:200px;height:200px}}}}
+.lm{{position:relative;margin:0;padding:0;border:0;background:none;max-width:none}}
+.lm summary{{list-style:none;font:500 14px JB,monospace;color:var(--dim);border:1px solid var(--bd);border-radius:8px;padding:6px 10px}}
+.lm summary::-webkit-details-marker{{display:none}}
+.lm div{{position:absolute;right:0;top:40px;z-index:3;display:grid;min-width:170px;background:var(--card);border:1px solid var(--bd);
+border-radius:12px;padding:6px}} .lm div a{{padding:9px 12px;border-radius:8px}} .lm div a:hover,.lm div a[aria-current]{{background:#0b2a1f;color:var(--acc)}}
+@media (max-width:700px){{.lm{{order:2;margin-left:auto}} .links{{order:3;width:100%;overflow-x:auto;gap:18px;scrollbar-width:none;padding-bottom:2px}} .links a{{white-space:nowrap;flex:0 0 auto}} section{{padding:44px 0}} .me img{{width:200px;height:200px}}}}
 </style></head><body>
 <header><div class="wrap"><nav aria-label="Main">
 <a class="brand" href="/?lang={lang}"><img src="/static/whale.png" alt="">SIGNAL</a>
-<div class="links"><a href="#check">{n_check}</a><a href="#trust">{n_trust}</a><a href="#more">{n_more}</a><a href="#about">{n_about}</a></div></nav></div></header>
+<div class="links"><a href="#check">{n_check}</a><a href="#trust">{n_trust}</a><a href="#more">{n_more}</a><a href="#about">{n_about}</a></div>
+<details class="lm"><summary aria-label="Language">{code} ▾</summary><div>{menu}</div></details></nav></div></header>
 <main class="wrap">
 <section class="hero" id="check"><div class="k">&gt; {kicker}</div>
 <h1>SIGNAL check<br><span class="glow">{h1}</span></h1>
@@ -77,7 +84,7 @@ footer span{{margin-right:auto}}
 </section>
 <section id="trust"><div class="k">&gt; {t_k}</div><h2>Receipts, not vibes.</h2>
 <div class="grid">{trust}</div>
-<div class="now"><div>{now}</div><a href="https://github.com/antEx808/signal/blob/main/research/PREREG_flags_2026-12.md">{rules} ↗</a></div>
+<div class="now"><div><strong>{now_b}</strong> {now}</div><a href="https://github.com/antEx808/signal/blob/main/research/PREREG_flags_2026-12.md">{rules} ↗</a></div>
 </section>
 <section id="more"><div class="k">&gt; {m_k}</div><div class="grid" style="margin-top:20px">
 <a class="box" href="https://t.me/signal_check_sol_bot"><h3>{bot}</h3><p>{bot_d}</p></a>
@@ -125,58 +132,12 @@ class Limits:
             return None
 
 
-UI = {"en": {"sub": "Paste a token address. SIGNAL reads public Solana data: who made it, what else they launched, where their SOL came from, how close it is to graduation, who bought first.",
-              "ph": "Token address (…pump)", "btn": "Check", "bad": "That doesn't look like a Solana token address.",
-              "fail": "Couldn't check this token right now. Please try again in a minute.",
-              "wait": "Please wait a few seconds between checks.", "cap": "Daily check limit reached. Please try tomorrow."},
-      "ru": {"sub": "Вставьте адрес токена. SIGNAL читает публичные данные Solana: кто его создал, что ещё запускал, откуда пришли его SOL, сколько осталось до выхода на биржу, кто купил первым.",
-             "ph": "Адрес токена (…pump)", "btn": "Проверить", "bad": "Не похоже на адрес токена Solana.",
-             "fail": "Не получилось проверить токен сейчас. Попробуйте через минуту.",
-             "wait": "Подождите несколько секунд между проверками.", "cap": "Дневной лимит проверок исчерпан. Попробуйте завтра."}}
+UI = {l: {k: T[l][k] for k in ("sub", "ph", "btn", "bad", "fail", "wait", "cap")} for l in LANGS}
+HOW = {l: (T[l]["how_t"], T[l]["how"]) for l in LANGS}
 
 
-HOW = {"en": ("How it works", [
-    "Paste a pump.fun token address. SIGNAL reads public Solana transactions for the token and its creator. No wallet connection, no sign-in.",
-    "👤 Creator: how many other tokens the same wallet launched in the last 48 hours, and how many of them graduated. Wallets that launch many tokens that never graduate are a common pattern.",
-    "🎓 / ⚡ Graduation: whether the token already filled its bonding curve and moved to a DEX. ⚡ means the whole curve was bought within seconds of creation, usually by the creator or linked wallets.",
-    "📈 Curve: how much SOL is in the bonding curve and how close the token is to graduation.",
-    "🛒 Early buyers: buyers in the first 10 minutes, the creator's own buy at launch, and wallets that bought in the very first second (snipers or bundles). 📤 shows that the creator already sold.",
-    "Scope: tokens created in the last ~2 days. Data comes from a public Solana RPC and can lag by a minute.",
-    "Also in Telegram: @signal_check_sol_bot (works in groups with /check and inline: type @signal_check_sol_bot and an address in any chat). JSON API: /api/check?mint=<address>.",
-    "What it doesn't do: no buy or sell advice, no price predictions, no trading. Cards show facts about the past, not forecasts. No account and no request logs."]),
-       "ru": ("Как это работает", [
-    "Вставьте адрес токена pump.fun. SIGNAL читает публичные транзакции Solana по токену и его создателю. Без подключения кошелька и регистрации.",
-    "👤 Создатель: сколько ещё токенов этот кошелёк выпустил за последние 48 часов и сколько из них вышли на биржу. Кошельки, которые выпускают много токенов без выхода на биржу, — частый паттерн.",
-    "🎓 / ⚡ Выход на биржу: заполнена ли уже кривая и переехал ли токен на DEX. ⚡ — вся кривая выкуплена за секунды после создания, обычно создателем или связанными кошельками.",
-    "📈 Кривая: сколько SOL в кривой и сколько осталось до выхода на биржу.",
-    "🛒 Ранние покупатели: покупатели за первые 10 минут, покупка создателя при запуске и кошельки, купившие в первую же секунду (снайперы или бандлы). 📤 — создатель уже продал.",
-    "Охват: токены, созданные за последние ~2 дня. Данные из публичного RPC Solana, задержка до минуты.",
-    "Также в Telegram: @signal_check_sol_bot (в группах — командой /check, в любом чате — inline: наберите @signal_check_sol_bot и адрес). JSON API: /api/check?mint=<адрес>.",
-    "Чего здесь нет: советов купить или продать, прогнозов цены, торговли. Карточка — факты о прошлом, не прогноз. Без аккаунтов и без логов запросов."])}
-
-
-SITE = {"en": dict(n_check="Check", n_trust="How we test ourselves", n_more="Bot & API", n_about="About", other_label="RU",
-    kicker="pump.fun token check", h1="Facts first. Then decide.", small="No wallet, no sign-in, no request logs. Not financial advice.",
-    t_k="how we test ourselves", trust=[("01", "Rules first", "Every test is written down and published on GitHub before the data exists."),
-    ("02", "Sealed before the outcome", "Flags are recorded before anyone knows how the token ends. No quiet edits later."),
-    ("03", "Recompute it yourself", "Results, misses included, rebuild from open code with one command.")],
-    now="<strong>Current test:</strong> two risk flags, Dec 15–29, 2026. Results after Dec 31, pass or fail.", rules="Read the rules",
-    m_k="same check, other places", bot="Telegram bot", bot_d="@signal_check_sol_bot · in groups with /check, or inline in any chat.",
-    soon="SOON", ci_d="Seal your price calls before the move. Wins and misses stay on the record.",
-    a_k="who's behind this", alt="AntEx, founder of SIGNAL, cyberpunk portrait",
-    a1="Solo founder. I build SIGNAL in public: open code, rules published before the data, results posted pass or fail.",
-    a2="Every claim on this site comes with a receipt. Mine too.", nfa="Not financial advice"),
-  "ru": dict(n_check="Проверка", n_trust="Как мы проверяем себя", n_more="Бот и API", n_about="Обо мне", other_label="EN",
-    kicker="проверка токена pump.fun", h1="Сначала факты. Потом решение.", small="Без кошелька, без регистрации, без логов запросов. Не финансовый совет.",
-    t_k="как мы проверяем себя", trust=[("01", "Сначала правила", "Каждый тест записан и опубликован на GitHub до того, как появились данные."),
-    ("02", "Запечатано до исхода", "Флаги фиксируются до того, как известна судьба токена. Тихо поправить потом нельзя."),
-    ("03", "Пересчитайте сами", "Результаты, включая промахи, пересобираются из открытого кода одной командой.")],
-    now="<strong>Текущий тест:</strong> два флага риска, 15–29 декабря 2026. Результаты после 31 декабря, удачные или нет.", rules="Правила теста",
-    m_k="та же проверка в других местах", bot="Telegram-бот", bot_d="@signal_check_sol_bot · в группах командой /check или inline в любом чате.",
-    soon="СКОРО", ci_d="Зафиксируйте прогноз до движения цены. Попадания и промахи остаются в истории.",
-    a_k="кто за этим стоит", alt="AntEx, основатель SIGNAL, портрет в стиле киберпанк",
-    a1="Соло-основатель. Делаю SIGNAL публично: открытый код, правила до данных, результаты публикуются в любом случае.",
-    a2="У каждого заявления на этом сайте есть чек. У моих тоже.", nfa="Не финансовый совет")}
+def pick_lang(raw):
+    return raw if raw in LANGS else "en"
 
 
 def how_html(lang="en"):
@@ -235,35 +196,43 @@ def doc_page(path):
     return DOC_PAGE.format(title=html.escape(title), body=md_to_html(md))
 
 
-def render(mint_text, card_text, lang="en"):
-    u, t = UI[lang], SITE[lang]
-    e = html.escape
-    card = f"<pre>{e(card_text)}</pre>" if card_text else ""
-    trust = "".join(f'<div class="box"><div class="num">{e(n)}</div><h3>{e(h)}</h3><p>{e(d)}</p></div>' for n, h, d in t["trust"])
-    plain = {k: e(v) for k, v in t.items() if k not in ("trust", "now")}
-    return PAGE.format(mint=e(mint_text or ""), card=card, how=how_html(lang), disclaimer=e(TEXT[lang]["disclaimer"]),
-                       lang=lang, sub=e(u["sub"]), ph=e(u["ph"]), btn=e(u["btn"]),
-                       trust=trust, now=t["now"], **plain)
+def render(mint_text, card_text, lang="en", card_is_message=False):
+    t, e = T[lang], html.escape
+    card = ""
+    if card_text:
+        card = f"<pre>{e(card_text)}</pre>"
+        if t["card_note"] and not card_is_message: card += f'<p class="small">{e(t["card_note"])}</p>'
+    mq = ("&amp;mint=" + e(quote(mint_text, safe=""))) if mint_text else ""
+    cur = ' aria-current="true"'
+    menu = "".join(f'<a href="/?lang={l}{mq}" hreflang="{l}" lang="{HTML_LANG.get(l, l)}"{cur if l == lang else ""}>{e(NAMES[l])}</a>'
+                   for l in LANGS)
+    trust = "".join(f'<div class="box"><div class="num">0{i}</div><h3>{e(h)}</h3><p>{e(d)}</p></div>'
+                    for i, (h, d) in enumerate(t["trust"], 1))
+    plain = {k: e(v) for k, v in t.items() if isinstance(v, str)}
+    plain.update(mint=e(mint_text or ""), card=card, how=how_html(lang), lang=lang, html_lang=HTML_LANG.get(lang, lang),
+                 menu=menu, code=lang.upper(), trust=trust, disclaimer=e(t["disc"]))
+    return PAGE.format(**plain)
 
 
 def answer(query, ip, checker, limits, log=print):
     """Pure request logic -> (status, html)."""
     q = parse_qs(query)
-    lang = "ru" if (q.get("lang") or ["en"])[0] == "ru" else "en"
+    lang = pick_lang((q.get("lang") or ["en"])[0])
     raw = (q.get("mint") or [""])[0].strip()[:100]
     if not raw: return 200, render("", "", lang)
     mint = find_mint(raw)
-    if not mint: return 200, render(raw, UI[lang]["bad"], lang)
+    if not mint: return 200, render(raw, UI[lang]["bad"], lang, card_is_message=True)
     facts = limits.cached(mint)                         # cached facts, rendered in any language
     if facts is None:
         msg = limits.allow(ip)
-        if msg: return 429, render(mint, UI[lang][msg], lang)
+        if msg: return 429, render(mint, UI[lang][msg], lang, card_is_message=True)
         try:
             facts = checker.facts(mint); limits.store(mint, facts)
         except Exception as e:
             log(f"check failed {mint[:8]}: {type(e).__name__}")
-            return 200, render(mint, UI[lang]["fail"], lang)
-    return 200, render(mint, render_card(facts, lang, disclaimer=False), lang)
+            return 200, render(mint, UI[lang]["fail"], lang, card_is_message=True)
+    card_lang = lang if lang in CARD_LANGS else "en"
+    return 200, render(mint, render_card(facts, card_lang, disclaimer=False), lang)
 
 
 API_NOTE = "Information, not advice. Public Solana data; tokens created in the last ~2 days."

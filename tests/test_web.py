@@ -74,9 +74,47 @@ def test_redesign_page_static_and_lang():
     for page in (en, ru):
         assert "googleapis" not in page and "<script" not in page          # no third-party requests, no JS
         assert "/static/whale.png" in page and "/static/founder.jpg" in page
-    assert 'lang="en"' in en and "?lang=ru" not in en and "Facts first" in en   # English-only UI, no language switch
-    assert "Сначала факты" in ru                                                # ?lang=ru still renders if asked for directly
+    assert 'lang="en"' in en and "Facts first" in en and 'href="/?lang=ru"' in en    # English base, language menu
+    assert "Сначала факты" in ru
     assert static_file("/static/whale.png")[1] == "image/png"
     assert static_file("/static/founder.jpg")[1] == "image/jpeg"
     for bad in ("/static/../server.py", "/static/.hidden.png", "/static/x.py", "/static/a/b.png", "/static/"):
         assert static_file(bad) is None
+
+
+def test_all_languages_complete_and_render():
+    from src.web.i18n import LANGS, T
+    from src.web.server import render
+    keys = set(T["en"])
+    for l in LANGS:
+        assert set(T[l]) == keys, l
+        assert len(T[l]["how"]) == len(T["en"]["how"]) and len(T[l]["trust"]) == 3, l
+        page = render("", "", l)
+        assert "{" not in page.split("</style>")[1] and "}" not in page.split("</style>")[1], l   # no unfilled fields
+        import html as _h
+        assert _h.escape(T[l]["h1"]) in page, l
+        assert page.count('hreflang=') == len(LANGS) and 'aria-current="true"' in page
+    assert 'lang="zh-Hans"' in render("", "", "zh")
+
+
+def test_card_language_fallback_and_note():
+    from src.web.server import Limits, answer
+    class C:
+        def facts(self, m): return {"creator_launches": 0}
+    MINT = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU"
+    import src.web.server as S
+    orig = S.render_card
+    S.render_card = lambda facts, lang, disclaimer=False: f"CARD[{lang}]"
+    try:
+        s, zh = answer("lang=zh&mint=" + MINT, "1.1.1.1", C(), Limits())
+        assert "CARD[en]" in zh and "代币卡片以英文显示" in zh
+        s, ru = answer("lang=ru&mint=" + MINT, "1.1.1.2", C(), Limits())
+        assert "CARD[ru]" in ru
+        s, bad = answer("lang=xx&mint=" + MINT, "1.1.1.3", C(), Limits())
+        assert "CARD[en]" in bad and 'lang="en"' in bad
+        s, de = answer("lang=de&mint=hello", "1.1.1.4", C(), Limits())
+        assert "Solana-Token-Adresse" in de and "englisch" not in de.lower().split("<pre>")[1][:200]
+    finally:
+        S.render_card = orig
+    withmint = S.render('a"<b', "x", "en")
+    assert "mint=a%22%3Cb" in withmint and 'a"<b' not in withmint
