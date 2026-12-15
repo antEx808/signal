@@ -115,3 +115,15 @@ def test_served_cards_graduated_before_excluded_and_receipts(tmp_path):
     e = next(x for x in r["exploratory"] if x["population"] == "served" and x["flag"] == "A" and x["window"] == "all")
     assert e["funnel"]["excluded_graduated_before_served"] == 1 and e["main"]["n"] == 1
     assert e["sensitivity"]["timely_receipts_only"]["n"] == 0        # stamped 3 h after T: late, marked
+
+
+def test_misses_listed_and_funnels_uniform(tmp_path):
+    T = D0 + 86400
+    write_rows(tmp_path, "calls", [{"pop": "full", "mint": "mpump", "creator": "c", "T": T, "flags": {"A": True}, "check": "ok"}])
+    write_rows(tmp_path, "graduations", [{"mint": "mpump", "ts": T + 3600}])
+    r = acc.compute(tmp_path, AS_OF, n_boot=20)
+    e = next(x for x in r["confirmatory"] if x["population"] == "full" and x["window"] == "all")
+    assert e["misses"] == [{"mint": "mpump", "T": T, "graduated_at": T + 3600, "creator": "c"}]
+    keys = {tuple(x["funnel"]) for x in r["confirmatory"] + r["exploratory"]}
+    assert keys == {acc.FUNNEL_KEYS}
+    assert r["manifest"]["python"] and "reproduc" in r["manifest"]["reproducibility"]

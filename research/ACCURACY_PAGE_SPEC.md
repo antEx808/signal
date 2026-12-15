@@ -1,4 +1,4 @@
-# SIGNAL accuracy page — specification (draft v0.3, 2026-12-14)
+# SIGNAL accuracy page — specification (draft v0.4, 2026-12-14)
 
 Status: design for review. No code deployed. The page will only show data produced
 after this spec is fixed; any later change is a new version, old versions stay public.
@@ -53,13 +53,16 @@ timely-receipt calls only.
 separately: archive gap; failed check; **graduated before the card was served** (served cards only); repeat view.
 
 ## 4. Metrics (per flag, per window: last 7 d, last 30 d, all time)
+While the data covers less than 30 days, "30 d" and "all time" are identical; the page says so instead of
+showing the same numbers twice as if they were different.
 - 2×2 table: flagged / not flagged × graduated / not.
 - **Coverage** = share of launches flagged, with a Wilson 95 % CI.
 - **Graduates wrongly flagged** = "of N tokens that graduated, M carried the flag" (Wilson CI) — the plainest honest
   number. A flag claims "unlikely to graduate", so every flagged graduate is a miss: lower is better.
 - **Relative risk** = P(graduate | flagged) / P(graduate | not flagged), with a 95 % bootstrap CI
   resampled **by creator** (10,000 draws, fixed seed).
-- **Misses** = flagged launches that graduated — listed individually with Solscan links.
+- **Misses** = flagged launches that graduated — listed individually (mint, T, graduation time, creator) in the
+  output (`misses` of each evaluation) and on the page with Solscan links.
 - Weekly series of the above, to show drift.
 - Data floors: proportions need ≥ 200 resolved launches in the group; **relative risk is not shown if the smaller of
   the two graduate counts (flagged / not flagged) is < 10** — the page shows "not enough events" and the 2×2 table

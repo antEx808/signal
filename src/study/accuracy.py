@@ -10,7 +10,7 @@ Input folder layout:
   gaps.json        optional  [[start, end], ...]   archive gaps (UTC seconds)
   receipts.json    optional  {"calls/YYYY-MM-DD.jsonl": {"stamped_at": int}}
 """
-import hashlib, json, math, random
+import hashlib, json, math, platform, random
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -19,6 +19,8 @@ RECEIPT_GRACE = 2 * H
 MIN_GROUP = 200          # resolved launches per group for proportions
 MIN_EVENTS = 10          # graduates in the smaller event cell for RR
 SEED = 7
+FUNNEL_KEYS = ("in_period", "pending", "excluded_archive_gap", "excluded_graduated_before_served",
+               "excluded_failed_check", "resolved_scored", "repeat_views")
 CONFIRMATORY = [("full", "A", 48), ("sample", "B", 48)]
 EXPLORATORY = [("sample", "A", 48), ("full", "A", 24), ("sample", "B", 24), ("served", "A", 48), ("served", "B", 48)]
 WINDOWS = {"7d": 7 * 86400, "30d": 30 * 86400, "all": None}
@@ -132,8 +134,8 @@ def evaluate(data, pop, flag, hours, start, as_of, n_boot, seed=SEED):
                     key=lambda c: (int(c["T"]), c["mint"])):
         views[r["mint"]] += 1
         first.setdefault(r["mint"], r)
-    funnel = Counter()
-    rows, failed = [], []
+    funnel = Counter({k: 0 for k in FUNNEL_KEYS})
+    rows, failed, misses = [], [], []
     for m, r in sorted(first.items()):
         T = int(r["T"])
         if not (start is None or T >= start) or T > as_of: continue
@@ -150,6 +152,7 @@ def evaluate(data, pop, flag, hours, start, as_of, n_boot, seed=SEED):
         rec = receipts.get(r["_file"])
         timely = bool(rec and int(rec.get("stamped_at", 1 << 62)) <= T + RECEIPT_GRACE)
         rows.append((r.get("creator") or m, bool(fval), grad, timely))
+        if fval and grad: misses.append({"mint": m, "T": T, "graduated_at": g_ts, "creator": r.get("creator")})
     funnel["resolved_scored"] = len(rows)
     funnel["repeat_views"] = sum(v - 1 for m, v in views.items() if m in first and v > 1)
 
@@ -187,8 +190,8 @@ def evaluate(data, pop, flag, hours, start, as_of, n_boot, seed=SEED):
     best = rows + [(c, not g, g, False) for c, g in failed]     # flagged if it did not
     sens = {"failed_check_worst": _pick(summary(worst, False)), "failed_check_best": _pick(summary(best, False)),
             "timely_receipts_only": _pick(summary([x for x in rows if x[3]], False))}
-    return {"population": pop, "flag": flag, "hours": hours, "funnel": dict(sorted(funnel.items())),
-            "main": main, "sensitivity": sens}
+    return {"population": pop, "flag": flag, "hours": hours, "funnel": {k: funnel[k] for k in FUNNEL_KEYS},
+            "main": main, "sensitivity": sens, "misses": sorted(misses, key=lambda x: (x["T"], x["mint"]))}
 
 
 def _pick(s):
@@ -216,5 +219,6 @@ def compute(data_dir, as_of, code_commit="unknown", spec_path=None, prereg_path=
     sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest() if p and Path(p).exists() else None
     res["manifest"] = {"inputs": dict(sorted(data["inputs"].items())), "code_commit": code_commit,
                        "spec_sha256": sha(spec_path), "prereg_sha256": sha(prereg_path), "seed": seed,
-                       "n_boot": n_boot, "output_sha256": hashlib.sha256(body.encode()).hexdigest()}
+                       "n_boot": n_boot, "python": platform.python_version(),
+                       "reproducibility": "point estimates on any Python; bootstrap CIs byte-exact on the same Python minor version", "output_sha256": hashlib.sha256(body.encode()).hexdigest()}
     return res
