@@ -66,3 +66,18 @@ def test_policy_pages_render():
     assert "<h1>Privacy</h1>" in pr and "10 seconds" in pr and "<strong>" in pr
     assert "<blockquote>" in te and "not financial" in te and "<ol>" in te
     assert doc_page("/nope") is None
+
+
+def test_redesign_page_static_and_lang():
+    from src.web.server import render, static_file
+    en = render("", "", "en"); ru = render("", "", "ru")
+    for page in (en, ru):
+        assert "googleapis" not in page and "<script" not in page          # no third-party requests, no JS
+        assert "/static/whale.png" in page and "/static/founder.jpg" in page
+    assert 'href="/?lang=ru"' in en and 'href="/?lang=en"' in ru and "Сначала факты" in ru
+    withmint = render('a"<b', "card", "en")
+    assert 'mint=a%22%3Cb' in withmint and 'a"<b' not in withmint            # mint escaped in the lang link
+    assert static_file("/static/whale.png")[1] == "image/png"
+    assert static_file("/static/founder.jpg")[1] == "image/jpeg"
+    for bad in ("/static/../server.py", "/static/.hidden.png", "/static/x.py", "/static/a/b.png", "/static/"):
+        assert static_file(bad) is None
