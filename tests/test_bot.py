@@ -75,7 +75,7 @@ def test_instant_graduation_and_creator_sold_flags():
     card = c.check(MINT, "ru")
     assert "через 10 с после создания" in card and "продал" in card and "не совет" not in card
     en = c.check(MINT)
-    assert "Graduated 10 s after creation: the whole curve was bought within 10 s" in en and "Creator's wallet sold" in en
+    assert "Graduated 10 s after creation: the whole curve was bought within 10 s" in en and "Creator's wallet sold tokens in the first 10 min" in en
 
 def test_same_second_and_serial_self_buyouts():
     from src.bot.telegram_bot import render_card
