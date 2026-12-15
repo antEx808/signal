@@ -1,4 +1,4 @@
-import json, random
+import json, random, time
 from pathlib import Path
 
 from src.study import dataset as ds
@@ -65,3 +65,39 @@ def test_validate_catches_bad_rows_and_tampering(tmp_path):
     joined = " ".join(errs)
     assert "not in" in joined and "length" in joined and "type bool" in joined and "unexpected field extra" in joined
     assert any("sha256 mismatch" in e for e in errs)
+
+
+def test_golden_export_unchanged(tmp_path):
+    """Any change in export output must be deliberate: regenerate tests/golden/dataset_seed4.json and explain why."""
+    golden = json.loads((Path(__file__).parent / "golden" / "dataset_seed4.json").read_text())
+    archive(tmp_path / "a", seed=golden["seed"])
+    m = ds.export(tmp_path / "a", tmp_path / "o", H0, H0 + 6000 * 60 + 3 * 86400, code_commit="golden")
+    assert m["files"] == golden["files"]
+
+
+def test_schemas_use_only_supported_keywords():
+    def walk(x):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if k == "properties":
+                    for sub in v.values(): yield from walk(sub)
+                else:
+                    yield k; yield from walk(v)
+        elif isinstance(x, list):
+            for v in x: yield from walk(v)
+    sch = Path(__file__).resolve().parents[1] / "dataset" / "schema"
+    used = {k for f in sch.glob("*.json") for k in walk(json.loads(f.read_text()))}
+    assert used <= ds.SUPPORTED_KEYWORDS, used - ds.SUPPORTED_KEYWORDS
+
+
+def test_snapshot_boundary_and_manifest(tmp_path):
+    archive(tmp_path / "a")
+    as_of = H0 + 30 * 3600 + 1800                     # mid-day cut
+    m = ds.export(tmp_path / "a", tmp_path / "o", H0, as_of)
+    rows = [json.loads(l) for f in (tmp_path / "o" / "calls").glob("*.jsonl") for l in f.open()]
+    assert max(r["T"] for r in rows) <= as_of and m["events_after_as_of_dropped"] > 0
+    assert m["snapshot_id"].startswith(time.strftime("%Y-%m-%dT%H%MZ", time.gmtime(as_of)))
+    assert ds.validate(tmp_path / "o")["errors"] == []
+    bad = json.loads((tmp_path / "o" / "dataset.json").read_text()); bad["snapshot_id"] = "nope"
+    (tmp_path / "o" / "dataset.json").write_text(json.dumps(bad))
+    assert any("does not match" in e for e in ds.validate(tmp_path / "o")["errors"])

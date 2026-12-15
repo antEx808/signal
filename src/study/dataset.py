@@ -6,12 +6,12 @@
 Flag A is recomputed here with the same rule as the registered report (src/study/flags_report.py), which is
 left untouched; tests check both give identical flags on the same archive.
 """
-import hashlib, json, time
+import hashlib, json, re, time
 from collections import defaultdict
 from pathlib import Path
 
 SCHEMA_VERSION = "1.0.0"
-LICENSE = "CC-BY-4.0 (data), MIT (code)"
+LICENSE = "CC-BY-4.0 to the extent possible, otherwise CC0-1.0 (data); MIT (code)"
 H48 = 48 * 3600
 
 
@@ -45,10 +45,12 @@ def export(archive_dir, out_dir, start, as_of, code_commit="unknown"):
     for r in _read(arc / "creations", last):
         m, t = r.get("mint"), int(r.get("ts") or 0)
         if m and r.get("creator") and t and (m not in first or t < int(first[m]["ts"])): first[m] = r
-    grads = {}
+    grads, dropped = {}, 0
     for g in _read(arc / "graduations", last):
         m, t = g.get("mint"), int(g.get("ts") or 0)
-        if m and t and t <= as_of and (m not in grads or t < grads[m]): grads[m] = t
+        if t > as_of: dropped += 1; continue
+        if m and t and (m not in grads or t < grads[m]): grads[m] = t
+    dropped += sum(1 for r in first.values() if int(r["ts"]) > as_of)
     by_creator = defaultdict(list)
     for m, r in first.items(): by_creator[r["creator"]].append((int(r["ts"]), m))
     calls = []
@@ -87,13 +89,20 @@ def export(archive_dir, out_dir, start, as_of, code_commit="unknown"):
     gaps = archive_gaps(_read(arc / "creations", last), start, as_of)
     gp = out / "gaps.json"; gp.write_text(json.dumps([list(g) for g in gaps]))
     files["gaps.json"] = hashlib.sha256(gp.read_bytes()).hexdigest()
+    files = dict(sorted(files.items()))
+    content = hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()
     manifest = {"schema_version": SCHEMA_VERSION, "as_of": as_of, "start": start, "code_commit": code_commit,
-                "license": LICENSE, "files": dict(sorted(files.items()))}
+                "snapshot_id": time.strftime("%Y-%m-%dT%H%MZ", time.gmtime(as_of)) + "-" + content[:12],
+                "source": "solana-public-chain-via-shyft-rpc", "license": LICENSE,
+                "events_after_as_of_dropped": dropped, "files": files}
     (out / "dataset.json").write_text(json.dumps(manifest, indent=1, sort_keys=True))
     return manifest
 
 
 # ---------- validation against the published JSON Schemas (the subset they use) ----------
+SUPPORTED_KEYWORDS = {"$schema", "title", "type", "required", "additionalProperties", "properties", "enum",
+                      "minLength", "maxLength", "minimum", "pattern", "format", "items"}
+
 def _check(value, schema, path, errs):
     t = schema.get("type")
     if "enum" in schema and value not in schema["enum"]: errs.append(f"{path}: {value!r} not in {schema['enum']}"); return
@@ -104,6 +113,13 @@ def _check(value, schema, path, errs):
     if isinstance(value, str):
         if len(value) < schema.get("minLength", 0) or len(value) > schema.get("maxLength", 1 << 30):
             errs.append(f"{path}: length {len(value)}")
+        if "pattern" in schema and not re.search(schema["pattern"], value):
+            errs.append(f"{path}: does not match {schema['pattern']}")
+        if schema.get("format") == "date":
+            try: time.strptime(value, "%Y-%m-%d")
+            except ValueError: errs.append(f"{path}: not a YYYY-MM-DD date")
+    if isinstance(value, list) and "items" in schema:
+        for i, v in enumerate(value): _check(v, schema["items"], f"{path}[{i}]", errs)
     if isinstance(value, int) and not isinstance(value, bool) and value < schema.get("minimum", -(1 << 62)):
         errs.append(f"{path}: {value} < minimum")
     if isinstance(value, dict):
@@ -113,6 +129,7 @@ def _check(value, schema, path, errs):
         for k, v in value.items():
             if k in props: _check(v, props[k], f"{path}.{k}", errs)
             elif schema.get("additionalProperties") is False: errs.append(f"{path}: unexpected field {k}")
+            elif isinstance(schema.get("additionalProperties"), dict): _check(v, schema["additionalProperties"], f"{path}.{k}", errs)
 
 
 def validate(out_dir, schema_dir=Path(__file__).resolve().parents[2] / "dataset" / "schema"):

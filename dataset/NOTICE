@@ -1,0 +1,9 @@
+SIGNAL open dataset
+
+Source: public Solana blockchain data (pump.fun program events), collected through Shyft RPC.
+Contents: facts about public on-chain events and SIGNAL's own risk flags. No personal data, no user identifiers.
+
+NOT INVESTMENT ADVICE. Nothing here is a recommendation to buy, sell or hold any asset.
+NO WARRANTY. The data is provided "as is", without warranty of any kind, express or implied, including accuracy,
+completeness or fitness for a particular purpose. Errors are corrected publicly in corrections.json; published
+snapshots are never rewritten.

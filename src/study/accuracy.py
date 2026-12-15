@@ -125,7 +125,10 @@ def load(data_dir, as_of=None):
         if p.exists():
             inputs[name] = hashlib.sha256(p.read_bytes()).hexdigest()
             extra[name] = json.loads(p.read_text())
-    return {"calls": calls, "grads": grads, "gaps": [tuple(g) for g in extra.get("gaps.json", [])],
+    after = 0
+    if as_of is not None:
+        after = sum(1 for c in calls if int(c.get("T") or 0) > as_of) + sum(1 for t in grads.values() if t > as_of)
+    return {"events_after_as_of_dropped": after, "calls": calls, "grads": grads, "gaps": [tuple(g) for g in extra.get("gaps.json", [])],
             "receipts": extra.get("receipts.json", {}), "inputs": inputs, "skipped_after_as_of": skipped}
 
 
@@ -222,7 +225,8 @@ def compute(data_dir, as_of, code_commit="unknown", spec_path=None, prereg_path=
     body = json.dumps(res, sort_keys=True, separators=(",", ":"))
     sha = lambda p: hashlib.sha256(Path(p).read_bytes()).hexdigest() if p and Path(p).exists() else None
     res["manifest"] = {"inputs": dict(sorted(data["inputs"].items())),
-                       "files_after_as_of_not_read": data["skipped_after_as_of"], "code_commit": code_commit,
+                       "files_after_as_of_not_read": data["skipped_after_as_of"],
+                       "events_after_as_of_dropped": data["events_after_as_of_dropped"], "code_commit": code_commit,
                        "spec_sha256": sha(spec_path), "prereg_sha256": sha(prereg_path), "seed": seed,
                        "n_boot": n_boot, "python": platform.python_version(),
                        "reproducibility": "point estimates on any Python; bootstrap CIs byte-exact on the same Python minor version", "output_sha256": hashlib.sha256(body.encode()).hexdigest()}

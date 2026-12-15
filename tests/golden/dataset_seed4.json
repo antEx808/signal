@@ -1,0 +1,19 @@
+{
+ "files": {
+  "calls/2027-01-15.jsonl": "10992ee1041bed1df37d13b386a7fb76218cf16e073762e8096302ca386cb2de",
+  "calls/2027-01-16.jsonl": "55660c92ad8407c0f3cf8936c2fdf0dda94fd3e359cc63e83fbc6fdf38ed47cf",
+  "calls/2027-01-17.jsonl": "2bb0e596200bda18f6365bba975805095dd60da0315e5a63d512868b888e5595",
+  "calls/2027-01-18.jsonl": "26317bf02e7674ff7a891c7c0fa1e6f4eaa71b03c9d9f47cf9bba66cb35614f2",
+  "calls/2027-01-19.jsonl": "4675c68bebc9de39d61c78ae9654e6334479633d8916a1ab7bfbd18df645dc5b",
+  "gaps.json": "abfd1dfe0e98788021f8f4a55a7e8358957a3bc3ecab8696c7710a47fc6eaefb",
+  "graduations/2027-01-15.jsonl": "5d03b6e7ece72035e91b81655bad85103469d9d1cb94f5f2087fbe3bc749b984",
+  "graduations/2027-01-16.jsonl": "7ee865b29ecb4442ab6947a80ebdde20dd846b38b5ac9e5caf7acc8234ba78fd",
+  "graduations/2027-01-17.jsonl": "dff346c08559c45514332461b8cb9547f886f9552f58750f2b157c20cbc533ba",
+  "graduations/2027-01-18.jsonl": "1cc192f9ba3e5d045442dfd4dd696979c0112fef5a76609d0866e7ce0a30e2a5",
+  "graduations/2027-01-19.jsonl": "a3012e23d444ac961dda782051725b61f5644c134a4dcf739e2cb925f3458692",
+  "graduations/2027-01-20.jsonl": "8ac4d0ff072dff95a6028f03c35ecc69c7e539e79e03d14891555c595d675961"
+ },
+ "full_flagged_A": 2309,
+ "sample_flagged_B": 103,
+ "seed": 4
+}

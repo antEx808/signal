@@ -1,5 +1,7 @@
 # SIGNAL open dataset (draft, schema 1.0.0)
 
+License: data CC BY 4.0 to the extent possible, otherwise CC0 (see LICENSE-DATA, NOTICE). Code: MIT.
+
 Daily files of pump.fun launches and graduations, the flags SIGNAL computed for them, and the accuracy
 numbers rebuilt from those files. Everything the accuracy page shows can be recomputed from this folder.
 
@@ -16,6 +18,10 @@ accuracy.json                numbers shown on the page             (python -m sr
 corrections.json             append-only list of corrections       (schema/correction.schema.json)
 ```
 Daily files are named by the UTC day of the event's **block time**. All times are UTC seconds from Solana block times.
+
+**Snapshot boundary.** A snapshot with `as_of` never contains anything after it: files dated after the as-of day are
+not opened, and inside the as-of day every event with time > as_of is dropped. The count of dropped events is
+recorded as `events_after_as_of_dropped` in `dataset.json` (and in the accuracy manifest).
 
 ## Rows
 `calls/*.jsonl`
@@ -37,19 +43,33 @@ Daily files are named by the UTC day of the event's **block time**. All times ar
   (date, version, what, why, affected files, new output sha256).
 
 ## API (static files, same content as above)
-| endpoint | file |
-|---|---|
-| `/v1/dataset.json` | manifest of the latest snapshot |
-| `/v1/accuracy.json` | accuracy numbers |
-| `/v1/accuracy/{flag}/{window}.json` | one evaluation (confirmatory or exploratory), incl. funnel, sensitivity, misses |
-| `/v1/calls/YYYY-MM-DD.jsonl`, `/v1/graduations/YYYY-MM-DD.jsonl` | daily inputs |
-| `/v1/corrections.json` | corrections log |
-Read-only, no key, cached; the accuracy page is rendered from the same files.
+Every snapshot lives at an immutable path; `current` only points to the latest one.
+
+| endpoint | content | caching |
+|---|---|---|
+| `/v1/snapshots/{snapshot_id}/dataset.json` | manifest | immutable |
+| `/v1/snapshots/{snapshot_id}/accuracy.json` | accuracy numbers | immutable |
+| `/v1/snapshots/{snapshot_id}/accuracy/{population}-{flag}-{hours}h-{window}.json` | one evaluation (funnel, sensitivity, misses) | immutable |
+| `/v1/snapshots/{snapshot_id}/calls/YYYY-MM-DD.jsonl`, `.../graduations/YYYY-MM-DD.jsonl` | daily inputs | immutable |
+| `/v1/current` | redirect to the latest snapshot | no-cache |
+| `/v1/corrections.json` | append-only corrections log | no-cache |
+
+Read-only, no key. Headers: `Content-Type: application/json` or `application/x-ndjson` (.jsonl),
+`Access-Control-Allow-Origin: *`, `Cache-Control: public, max-age=31536000, immutable` for snapshots,
+`no-cache` for `current` and corrections. `snapshot_id` = as-of time + first 12 hex of the hash of all file hashes.
 
 ## License and citation
 - Data: **CC BY 4.0** (proposed). Code: MIT.
 - Source: public Solana blockchain data, collected via Shyft RPC.
-- Cite as: `SIGNAL open dataset, snapshot <as_of>, output_sha256 <first 12 hex>`.
+- Cite as: `SIGNAL open dataset, snapshot <snapshot_id>, CC BY 4.0`.
+
+## Implementation notes
+- Flag A is computed in the exporter (`src/study/dataset.py`) by a separate function; the pre-registered report
+  uses its original implementation (`src/study/flags_report.py`, untouched). They are equivalent by test, on a
+  fixed golden sample checked in CI.
+- The validator implements exactly this JSON Schema subset: `type`, `required`, `properties`,
+  `additionalProperties` (false or a schema), `enum`, `minLength`, `maxLength`, `minimum`, `pattern`,
+  `format: date`, `items`. A test fails if any schema uses a keyword outside this list.
 
 ## Privacy
 Only public on-chain facts. Served-card rows carry no user identifiers (no Telegram ids, no IPs).
