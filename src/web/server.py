@@ -6,7 +6,7 @@ Error details go to the server log only."""
 import json, os, re
 import html, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, quote, urlparse
+from urllib.parse import parse_qs, urlparse
 from src.bot.telegram_bot import TEXT, find_mint, render_card
 
 PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
@@ -64,8 +64,7 @@ footer span{{margin-right:auto}}
 </style></head><body>
 <header><div class="wrap"><nav aria-label="Main">
 <a class="brand" href="/?lang={lang}"><img src="/static/whale.png" alt="">SIGNAL</a>
-<div class="links"><a href="#check">{n_check}</a><a href="#trust">{n_trust}</a><a href="#more">{n_more}</a><a href="#about">{n_about}</a></div>
-<a class="lang" href="/?lang={other}{mint_q}" hreflang="{other}">{other_label}</a></nav></div></header>
+<div class="links"><a href="#check">{n_check}</a><a href="#trust">{n_trust}</a><a href="#more">{n_more}</a><a href="#about">{n_about}</a></div></nav></div></header>
 <main class="wrap">
 <section class="hero" id="check"><div class="k">&gt; {kicker}</div>
 <h1>SIGNAL check<br><span class="glow">{h1}</span></h1>
@@ -240,12 +239,10 @@ def render(mint_text, card_text, lang="en"):
     u, t = UI[lang], SITE[lang]
     e = html.escape
     card = f"<pre>{e(card_text)}</pre>" if card_text else ""
-    other = "ru" if lang == "en" else "en"
-    mint_q = ("&amp;mint=" + e(quote(mint_text, safe=""))) if mint_text else ""
     trust = "".join(f'<div class="box"><div class="num">{e(n)}</div><h3>{e(h)}</h3><p>{e(d)}</p></div>' for n, h, d in t["trust"])
     plain = {k: e(v) for k, v in t.items() if k not in ("trust", "now")}
     return PAGE.format(mint=e(mint_text or ""), card=card, how=how_html(lang), disclaimer=e(TEXT[lang]["disclaimer"]),
-                       lang=lang, other=other, mint_q=mint_q, sub=e(u["sub"]), ph=e(u["ph"]), btn=e(u["btn"]),
+                       lang=lang, sub=e(u["sub"]), ph=e(u["ph"]), btn=e(u["btn"]),
                        trust=trust, now=t["now"], **plain)
 
 

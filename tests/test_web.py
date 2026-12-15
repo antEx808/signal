@@ -74,9 +74,8 @@ def test_redesign_page_static_and_lang():
     for page in (en, ru):
         assert "googleapis" not in page and "<script" not in page          # no third-party requests, no JS
         assert "/static/whale.png" in page and "/static/founder.jpg" in page
-    assert 'href="/?lang=ru"' in en and 'href="/?lang=en"' in ru and "Сначала факты" in ru
-    withmint = render('a"<b', "card", "en")
-    assert 'mint=a%22%3Cb' in withmint and 'a"<b' not in withmint            # mint escaped in the lang link
+    assert 'lang="en"' in en and "?lang=ru" not in en and "Facts first" in en   # English-only UI, no language switch
+    assert "Сначала факты" in ru                                                # ?lang=ru still renders if asked for directly
     assert static_file("/static/whale.png")[1] == "image/png"
     assert static_file("/static/founder.jpg")[1] == "image/jpeg"
     for bad in ("/static/../server.py", "/static/.hidden.png", "/static/x.py", "/static/a/b.png", "/static/"):
