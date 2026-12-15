@@ -47,6 +47,10 @@ def main(argv=None):
     fr = sub.add_parser("flags-report", help="analysis of the registered flag test")
     fr.add_argument("--dir", default="archive"); fr.add_argument("--start", required=True); fr.add_argument("--end", required=True)
     fr.add_argument("--boot", type=int, default=10_000); fr.add_argument("--out", default="flags_report.json")
+    ac = sub.add_parser("accuracy", help="accuracy page numbers rebuilt from public files (spec v0.3)")
+    ac.add_argument("--data", required=True); ac.add_argument("--as-of", required=True, help="UTC, e.g. 2027-01-01T00")
+    ac.add_argument("--boot", type=int, default=10_000); ac.add_argument("--commit", default="unknown")
+    ac.add_argument("--out", default="accuracy.json")
     cs = sub.add_parser("creator-study", help="pre-registered creator-reputation study on the last 2 days")
     cs.add_argument("--out", default="creator_study.json")
     a = ap.parse_args(argv)
@@ -87,6 +91,21 @@ def main(argv=None):
                   "RR", x["rr"], "CI", x["rr_ci"], "coverage", x["coverage"], "missed", x["missed"], "PASS" if x["pass"] else "FAIL", x["binding"])
         print("gaps", r["gaps"], "| flag_b failed", r["flag_b"]["failed"], "conditions", r["flag_b"]["conditions"],
               "hours", r["flag_b"]["hours"], "skipped", r["flag_b"]["hours_skipped"], "median delay s", r["flag_b"]["median_delay_s"])
+        return 0
+    if a.cmd == "accuracy":
+        import calendar, json
+        from pathlib import Path
+        from src.study.accuracy import compute
+        as_of = calendar.timegm(time.strptime(a.as_of, "%Y-%m-%dT%H" if "T" in a.as_of else "%Y-%m-%d"))
+        here = Path(__file__).resolve().parents[1] / "research"
+        r = compute(a.data, as_of, code_commit=a.commit, spec_path=here / "ACCURACY_PAGE_SPEC.md",
+                    prereg_path=here / "PREREG_flags_2026-12.md", n_boot=a.boot)
+        Path(a.out).write_text(json.dumps(r, indent=1, sort_keys=True))
+        for e in r["confirmatory"]:
+            m = e["main"]
+            print(f'{e["population"]:6} flag {e["flag"]} {e["hours"]}h {e["window"]:>3}: n={m["n"]} coverage={m["coverage"]} '
+                  f'caught={m["graduates_caught"]} RR={m["rr"]} CI={m.get("rr_ci")} {m.get("rr_note", "")}')
+        print("manifest output_sha256", r["manifest"]["output_sha256"])
         return 0
     if a.cmd == "creator-study":
         from src.study.creator_rep import run
