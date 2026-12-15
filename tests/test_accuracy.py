@@ -127,3 +127,16 @@ def test_misses_listed_and_funnels_uniform(tmp_path):
     keys = {tuple(x["funnel"]) for x in r["confirmatory"] + r["exploratory"]}
     assert keys == {acc.FUNNEL_KEYS}
     assert r["manifest"]["python"] and "byte-exact" in r["manifest"]["reproducibility"]
+
+
+def test_page_escapes_and_demo_banner(tmp_path):
+    from src.web.accuracy_page import render
+    T = D0 + 86400
+    evil = "<script>alert(1)</script>pump"
+    write_rows(tmp_path, "calls", [{"pop": "full", "mint": evil, "creator": "c", "T": T, "flags": {"A": True}, "check": "ok"}])
+    write_rows(tmp_path, "graduations", [{"mint": evil, "ts": T + 60}])
+    r = acc.compute(tmp_path, AS_OF, code_commit="<b>x</b>", n_boot=20)
+    html = render(r, demo=True)
+    assert "<script>" not in html and "&lt;b&gt;x&lt;/b&gt;" in html
+    assert "DEMO — synthetic data" in html and "<script" not in html.lower()
+    assert "DEMO" not in render(r, demo=False)

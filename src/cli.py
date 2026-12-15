@@ -50,7 +50,8 @@ def main(argv=None):
     ac = sub.add_parser("accuracy", help="accuracy page numbers rebuilt from public files (spec v0.3)")
     ac.add_argument("--data", required=True); ac.add_argument("--as-of", required=True, help="UTC, e.g. 2027-01-01T00")
     ac.add_argument("--boot", type=int, default=10_000); ac.add_argument("--commit", default="unknown")
-    ac.add_argument("--out", default="accuracy.json")
+    ac.add_argument("--out", default="accuracy.json"); ac.add_argument("--html", help="also write the page here")
+    ac.add_argument("--demo", action="store_true", help="stamp the page DEMO (synthetic data)")
     cs = sub.add_parser("creator-study", help="pre-registered creator-reputation study on the last 2 days")
     cs.add_argument("--out", default="creator_study.json")
     a = ap.parse_args(argv)
@@ -106,6 +107,9 @@ def main(argv=None):
             print(f'{e["population"]:6} flag {e["flag"]} {e["hours"]}h {e["window"]:>3}: n={m["n"]} coverage={m["coverage"]} '
                   f'wrongly_flagged_graduates={m["graduates_wrongly_flagged"]} RR={m["rr"]} CI={m.get("rr_ci")} {m.get("rr_note", "")}')
         print("manifest output_sha256", r["manifest"]["output_sha256"])
+        if a.html:
+            from src.web.accuracy_page import render
+            Path(a.html).write_text(render(r, demo=a.demo)); print("page", a.html)
         return 0
     if a.cmd == "creator-study":
         from src.study.creator_rep import run
