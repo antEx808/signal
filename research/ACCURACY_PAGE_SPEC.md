@@ -55,7 +55,8 @@ separately: archive gap; failed check; **graduated before the card was served** 
 ## 4. Metrics (per flag, per window: last 7 d, last 30 d, all time)
 - 2×2 table: flagged / not flagged × graduated / not.
 - **Coverage** = share of launches flagged, with a Wilson 95 % CI.
-- **Graduates caught** = "of N graduates in the sample, M were flagged" (Wilson CI) — the plainest honest number.
+- **Graduates wrongly flagged** = "of N tokens that graduated, M carried the flag" (Wilson CI) — the plainest honest
+  number. A flag claims "unlikely to graduate", so every flagged graduate is a miss: lower is better.
 - **Relative risk** = P(graduate | flagged) / P(graduate | not flagged), with a 95 % bootstrap CI
   resampled **by creator** (10,000 draws, fixed seed).
 - **Misses** = flagged launches that graduated — listed individually with Solscan links.

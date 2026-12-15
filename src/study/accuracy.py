@@ -163,7 +163,7 @@ def evaluate(data, pop, flag, hours, start, as_of, n_boot, seed=SEED):
         n, grads_n = fa + ua, fg + ug
         out = {"n": n, "flagged": fa, "flagged_graduated": fg, "unflagged": ua, "unflagged_graduated": ug,
                "coverage": _r(fa / n, 4) if n else None, "coverage_ci": _rl(wilson(fa, n), 4),
-               "graduates_caught": [fg, grads_n], "graduates_caught_ci": _rl(wilson(fg, grads_n), 4)}
+               "graduates_wrongly_flagged": [fg, grads_n], "graduates_wrongly_flagged_ci": _rl(wilson(fg, grads_n), 4)}
         enough_groups = fa >= MIN_GROUP and ua >= MIN_GROUP
         enough_events = min(fg, ug) >= MIN_EVENTS
         out["p_grad_flagged_exact_ci"] = _rl(clopper_pearson(fg, fa), 4)
@@ -192,7 +192,7 @@ def evaluate(data, pop, flag, hours, start, as_of, n_boot, seed=SEED):
 
 
 def _pick(s):
-    return {k: s[k] for k in ("n", "coverage", "graduates_caught", "rr") if k in s}
+    return {k: s[k] for k in ("n", "coverage", "graduates_wrongly_flagged", "rr") if k in s}
 
 
 def _r(x, d):

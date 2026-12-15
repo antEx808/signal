@@ -104,7 +104,7 @@ def main(argv=None):
         for e in r["confirmatory"]:
             m = e["main"]
             print(f'{e["population"]:6} flag {e["flag"]} {e["hours"]}h {e["window"]:>3}: n={m["n"]} coverage={m["coverage"]} '
-                  f'caught={m["graduates_caught"]} RR={m["rr"]} CI={m.get("rr_ci")} {m.get("rr_note", "")}')
+                  f'wrongly_flagged_graduates={m["graduates_wrongly_flagged"]} RR={m["rr"]} CI={m.get("rr_ci")} {m.get("rr_note", "")}')
         print("manifest output_sha256", r["manifest"]["output_sha256"])
         return 0
     if a.cmd == "creator-study":
