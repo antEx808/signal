@@ -49,7 +49,7 @@ def main(argv=None):
     fr.add_argument("--boot", type=int, default=10_000); fr.add_argument("--out", default="flags_report.json")
     ac = sub.add_parser("accuracy", help="accuracy page numbers rebuilt from public files (spec v0.3)")
     ac.add_argument("--data", required=True); ac.add_argument("--as-of", required=True, help="UTC, e.g. 2027-01-01T00")
-    ac.add_argument("--boot", type=int, default=10_000); ac.add_argument("--commit", default="unknown")
+    ac.add_argument("--boot", type=int, default=10_000); ac.add_argument("--commit", default=None, help="default: git HEAD of this checkout")
     ac.add_argument("--out", default="accuracy.json"); ac.add_argument("--html", help="also write the page here")
     ac.add_argument("--demo", action="store_true", help="stamp the page DEMO (synthetic data)")
     cs = sub.add_parser("creator-study", help="pre-registered creator-reputation study on the last 2 days")
@@ -99,6 +99,11 @@ def main(argv=None):
         from src.study.accuracy import compute
         as_of = calendar.timegm(time.strptime(a.as_of, "%Y-%m-%dT%H" if "T" in a.as_of else "%Y-%m-%d"))
         here = Path(__file__).resolve().parents[1] / "research"
+        if not a.commit:
+            import subprocess
+            q = lambda *c: subprocess.run(["git", *c], cwd=here.parent, capture_output=True, text=True).stdout.strip()
+            a.commit = q("rev-parse", "HEAD") or "unknown"
+            if q("status", "--porcelain", "--untracked-files=no"): a.commit += "+uncommitted"
         r = compute(a.data, as_of, code_commit=a.commit, spec_path=here / "ACCURACY_PAGE_SPEC.md",
                     prereg_path=here / "PREREG_flags_2026-12.md", n_boot=a.boot)
         Path(a.out).write_text(json.dumps(r, indent=1, sort_keys=True))

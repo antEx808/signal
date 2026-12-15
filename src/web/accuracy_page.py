@@ -67,6 +67,9 @@ def _card(e, primary=True):
 </section>"""
 
 
+REPO = "https://github.com/antEx808/signal"
+
+
 def render(res, demo=False, corrections=None):
     pick = lambda lst, w: [e for e in lst if e["window"] == w]
     conf30, conf_all = pick(res["confirmatory"], "30d"), pick(res["confirmatory"], "all")
@@ -78,6 +81,11 @@ def render(res, demo=False, corrections=None):
     mf = res["manifest"]
     anchors = "".join(f"<tr><td>{_e(k)}</td><td><code>{_e(str(mf.get(k)))}</code></td></tr>" for k in
                       ("prereg_sha256", "spec_sha256", "code_commit", "output_sha256", "seed", "n_boot", "python"))
+    ref = str(mf.get("code_commit") or "main").split("+")[0]
+    ref = ref if len(ref) >= 7 and all(c in "0123456789abcdef" for c in ref) else "main"
+    link = lambda path: f'<a href="{REPO}/blob/{_e(ref)}/{_e(path)}">{_e(path)}</a>'
+    as_of_arg = time.strftime("%Y-%m-%dT%H", time.gmtime(res["as_of"]))
+    cmd = f"git clone {REPO} && cd signal && git checkout {ref} && python3 -m src.cli accuracy --data &lt;data&gt; --as-of {as_of_arg} --boot {mf.get('n_boot')}"
     corr = "".join(f"<li><b>{_e(c['date'])}</b> {_e(c['text'])}</li>" for c in (corrections or [])) or "<li>No corrections yet.</li>"
     banner = '<div class=demo>DEMO — synthetic data, not real results</div>' if demo else ""
     return f"""<!doctype html><html lang=en><head><meta charset=utf-8>
@@ -95,6 +103,7 @@ main{{max-width:760px;margin:0 auto;padding:20px 16px 60px}} h1{{margin:.2em 0 0
 table{{border-collapse:collapse;width:100%;margin:8px 0;font-size:.92em}} td,th{{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left}}
 .t2 td,.t2 th{{text-align:right}} .t2 th:first-child{{text-align:left}}
 details{{margin:6px 0}} summary{{cursor:pointer;color:var(--acc)}} a{{color:var(--acc)}} code{{font-size:.8em;word-break:break-all}}
+pre.cmd{{white-space:pre-wrap;word-break:break-all;background:var(--card);padding:10px;border-radius:10px;font-size:.8em}}
 .demo{{background:#b42318;color:#fff;font-weight:700;text-align:center;padding:10px;position:sticky;top:0;z-index:2}}
 </style></head><body>{banner}<main>
 <h1>SIGNAL accuracy</h1>
@@ -112,6 +121,8 @@ Served cards are a different population with a different start time and are not 
 <details><summary>Show exploratory views (last 30 days)</summary>{''.join(_card(e, False) for e in pick(res['exploratory'], '30d'))}</details>
 <h2>Anchors</h2>
 <table>{anchors}<tr><td>input files</td><td>{len(mf.get('inputs', {}))} (sha256 in accuracy.json)</td></tr></table>
-<p class=muted><a href="accuracy.json">accuracy.json</a> · methodology: research/ACCURACY_PAGE_SPEC.md · pre-registration: research/PREREG_flags_2026-12.md</p>
+<p class=muted><a href="accuracy.json">accuracy.json</a> · methodology: {link("research/ACCURACY_PAGE_SPEC.md")} · pre-registration: {link("research/PREREG_flags_2026-12.md")}</p>
+<p class=muted>code_commit is the single commit used for both the numbers and this page. Rebuild and compare output_sha256:</p>
+<pre class=cmd>{cmd}</pre>
 <h2>Corrections</h2><ul>{corr}</ul>
 </main></body></html>"""
