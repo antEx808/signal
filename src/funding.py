@@ -95,9 +95,18 @@ def funded_wallets(h, funder, since, until, cap=500):
 
 
 class CreatorIndex:
-    """creator -> {mint: launch ts}, and {mint: graduation ts}, read from our archive (incrementally)."""
+    """creator -> {mint: launch ts}, and {mint: graduation ts}, read from our archive (incrementally).
+
+    Concurrency: one writer (refresh/_prune under self.lock) and serialized readers. In production the
+    web server serializes checks and refreshes with one lock, and the bot and collector are
+    single-threaded. Readers don't take the lock; tokens_of() always returns a copy.
+    """
+
+    MIN_DAYS = 5    # Flag A looks back 48 h and the collector up to ~44 h: keep a wide margin
 
     def __init__(self, root, days=7, clock=time.time):
+        if days < self.MIN_DAYS:
+            raise ValueError(f"CreatorIndex days must be >= {self.MIN_DAYS} (flags look back 48 h)")
         self.root, self.days, self.clock = Path(root), days, clock
         self.by_creator, self.grads, self.offsets = {}, {}, {}
         self.lock = threading.Lock()
@@ -106,7 +115,12 @@ class CreatorIndex:
     def _prune(self):
         """Drop launches and graduations older than the window, so memory stays flat
         (the index used to grow by ~10-15 MB/day per process). Same horizon as the
-        initial load, so a long-running process and a fresh restart see the same data."""
+        initial load, so a long-running process and a fresh restart see the same data.
+
+        Invariant this relies on (true for Archive._append): every row sits in the file of its own UTC
+        day, _day(ts), and a repeated mint is written with the same ts. A manual backfill that breaks
+        this (a row in another day's file, or a duplicate with a different ts) would make a
+        long-running process and a restart disagree. Re-check this before any backfill."""
         keep = time.strftime("%Y-%m-%d", time.gmtime(self.clock() - self.days * 86400))
         cut = calendar.timegm(time.strptime(keep, "%Y-%m-%d"))   # same whole-day horizon as the initial load
         for c in list(self.by_creator):
@@ -149,7 +163,7 @@ class CreatorIndex:
     def tokens_of(self, wallet, before=None, since=None):
         """{mint: ts} launched by `wallet`, optionally with since <= ts < before."""
         d = self.by_creator.get(wallet, {})
-        if before is None and since is None: return d
+        if before is None and since is None: return dict(d)       # a copy: callers can't mutate the index
         return {m: t for m, t in d.items() if (since is None or t >= since) and (before is None or t < before)}
 
     def graduated(self, mint, before=None):
