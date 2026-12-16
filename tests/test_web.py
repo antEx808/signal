@@ -13,9 +13,9 @@ def test_answer_flow_and_escaping():
     s, body = answer("", "1.1.1.1", C(), lim); assert s == 200 and "<pre>" not in body
     s, body = answer("mint=hello", "1.1.1.1", C(), lim); assert "look like a Solana" in body
     s, body = answer("mint=" + MINT + "<script>", "1.1.1.1", C(), lim)
-    assert s == 200 and "<script>" not in body and "first launch" in body and 'class="card"' in body
+    assert s == 200 and "<script>" not in body and "other tokens from this wallet" in body and 'class="card"' in body
     s, body = answer("mint=" + MINT + "&lang=ru", "1.1.1.1", C(), lim)
-    assert C.n == 1 and "первый запуск" in body and 'lang="ru"' in body          # same cached facts, Russian
+    assert C.n == 1 and "токенов с этого кошелька" in body and 'lang="ru"' in body          # same cached facts, Russian
     s, body = answer("mint=" + MINT, "1.1.1.1", C(), lim); assert s == 200 and C.n == 1   # cached, no limit hit
     s, body = answer("mint=" + MINT.replace("1", "2"), "1.1.1.1", C(), lim); assert s == 429 and "wait a few seconds" in body
     t["now"] += 11
@@ -47,7 +47,7 @@ def test_real_http_server():
                 r = urllib.request.urlopen(f"http://127.0.0.1:18765/?mint={MINT}", timeout=2); break
             except Exception: time.sleep(0.1)
         body = r.read().decode()
-        assert r.status == 200 and "SIGNAL check" in body and "first launch" in body
+        assert r.status == 200 and "SIGNAL check" in body and "other tokens from this wallet" in body
     finally:
         ThreadingHTTPServer.serve_forever = orig
         if "s" in srv: srv["s"].shutdown()
@@ -136,6 +136,40 @@ def test_card_blocks_match_bot_text():
 def test_og_preview_image():
     from src.web.server import render, static_file
     page = render("", "", "en")
-    assert 'content="https://signalcheck.duckdns.org/static/og.png"' in page and "summary_large_image" in page
+    assert 'content="https://signalcheck.duckdns.org/static/og.png?v=2027a"' in page and "summary_large_image" in page
     data, ctype = static_file("/static/og.png")
     assert ctype == "image/png" and data[:8] == b"\x89PNG\r\n\x1a\n" and len(data) < 300_000
+
+
+def test_jan_review_fixes():
+    from src.web.server import _inline_md, render
+    from src.web.card import card_html
+    from src.web import i18n
+    # a quote can't close an href
+    import re
+    out = _inline_md('[x](https://a.example"onclick="alert(1))')
+    assert not re.search(r"<a[^>]*onclick", out)          # stays plain text outside the tag
+    # Russian card age in Russian, warning not by colour alone, never an empty card
+    f = {"mint": "Mint1111111111111111111111111111111111pump", "age_min": 65, "creator_kind": "serial_fail",
+         "n_other": 5, "g_other": 0, "truncated": False}
+    ru = card_html(f, "ru")
+    age = ru.split('class="ca">')[1].split("<")[0]
+    assert "h " not in age and "min" not in age, age
+    assert "⚠ " in ru
+    empty = card_html({"mint": f["mint"], "age_min": 3}, "en")
+    assert i18n.T["en"]["few"] in empty
+    # January texts: no 'current' test, no SOON, no overclaims
+    for l in i18n.LANGS:
+        t = i18n.T[l]
+        assert t["few"] and t["soon"] not in ("SOON", "СКОРО")
+    en = i18n.T["en"]
+    assert "Current" not in en["now_b"] and "comes with a receipt" not in en["a2"]
+    assert "No quiet edits" not in str(en["trust"]) and "one command" not in str(en["trust"])
+    assert "snipers or bundles" not in " ".join(en["how"]) and "usually by the creator" not in " ".join(en["how"])
+
+
+def test_html_security_headers():
+    import threading, urllib.request
+    from http.server import HTTPServer
+    import src.web.server as srv
+    assert "frame-ancestors 'none'" in srv._CSP and "script-src" not in srv._CSP

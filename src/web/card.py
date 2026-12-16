@@ -55,15 +55,19 @@ def blocks(f, lang="en"):
 
 def card_html(f, lang="en"):
     t, e = T[lang], html.escape
+    cl = lang if lang in CARD_LANGS else "en"
     mint = f["mint"]
     head = (f'<div class="ch"><span class="cm">{e(mint[:6])}…{e(mint[-4:])}</span>'
-            f'<span class="ca">{e(t["created_ago"].format(t=tb.ago(f["age_min"], "en")))}</span></div>')
+            f'<span class="ca">{e(t["created_ago"].format(t=tb.ago(f["age_min"], cl)))}</span></div>')
     cells = []
     for key, lines, warn, prog in blocks(f, lang):
         bar = (f'<div class="bar" role="img" aria-label="{round(prog * 100)}%"><i style="width:{round(prog * 100)}%"></i></div>'
                if prog is not None else "")
         body = "".join(f"<p>{e(l)}</p>" for l in lines)
-        cells.append(f'<div class="cb{" warn" if warn else ""}"><div class="ct">{e(t[key])}</div>{bar}{body}</div>')
+        mark = "⚠ " if warn else ""                      # not by colour alone
+        cells.append(f'<div class="cb{" warn" if warn else ""}"><div class="ct">{mark}{e(t[key])}</div>{bar}{body}</div>')
+    if not cells:                                        # never an empty frame
+        cells.append(f'<div class="cb"><p>{e(t["few"])}</p></div>')
     foot = (f'<div class="cf"><a class="btn" href="https://solscan.io/token/{e(mint)}" rel="noopener">{e(t["solscan"])} ↗</a>'
             f'<span>{e(t["past"])} {e(t["nfa"])}.</span></div>')
     return f'<div class="card">{head}<div class="cg">{"".join(cells)}</div>{foot}</div>'

@@ -16,9 +16,9 @@ PAGE = """<!doctype html><html lang="{html_lang}"><head><meta charset="utf-8">
 <meta name="description" content="Free pump.fun token check from public Solana data: creator history, funding chain, path to graduation, early buyers.">
 <meta property="og:title" content="SIGNAL check — pump.fun token facts"><meta property="og:type" content="website">
 <meta property="og:description" content="Creator history, funding chain, path to graduation and early buyers, from public Solana data. Not advice.">
-<meta property="og:image" content="https://signalcheck.duckdns.org/static/og.png"><meta property="og:image:width" content="1200">
+<meta property="og:image" content="https://signalcheck.duckdns.org/static/og.png?v=2027a"><meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630"><meta property="og:image:alt" content="SIGNAL: pump.fun token check. Facts first. Then decide.">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://signalcheck.duckdns.org/static/og.png">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://signalcheck.duckdns.org/static/og.png?v=2027a">
 <meta name="theme-color" content="#020b0a">
 <style>
 @font-face{{font-family:SG;font-weight:700;font-display:swap;src:url(/static/space-grotesk-latin-700-normal.woff2) format("woff2")}}
@@ -81,7 +81,7 @@ border-radius:12px;padding:6px}} .lm div a{{padding:9px 12px;border-radius:8px}}
 @media (max-width:700px){{.lm{{order:2;margin-left:auto}} .links{{order:3;width:100%;overflow-x:auto;gap:18px;scrollbar-width:none;padding-bottom:2px}} .links a{{white-space:nowrap;flex:0 0 auto}} section{{padding:44px 0}} .me img{{width:200px;height:200px}}}}
 </style></head><body>
 <header><div class="wrap"><nav aria-label="Main">
-<a class="brand" href="/?lang={lang}"><img src="/static/whale.png" alt="">SIGNAL</a>
+<a class="brand" href="/?lang={lang}"><img src="/static/whale.png?v=2027a" alt="">SIGNAL</a>
 <div class="links"><a href="#check">{n_check}</a><a href="#trust">{n_trust}</a><a href="#more">{n_more}</a><a href="#about">{n_about}</a></div>
 <details class="lm"><summary aria-label="Language">{code} ▾</summary><div>{menu}</div></details></nav></div></header>
 <main class="wrap">
@@ -103,7 +103,7 @@ border-radius:12px;padding:6px}} .lm div a{{padding:9px 12px;border-radius:8px}}
 <div class="box"><h3>Called It<span class="tag">{soon}</span></h3><p>{ci_d}</p></div>
 <a class="box" href="/api/check?mint="><h3>JSON API</h3><p style="font:500 14px JB,monospace">/api/check?mint=…</p></a>
 </div></section>
-<section id="about"><div class="me"><img src="/static/founder.jpg" alt="{alt}" loading="lazy" width="240" height="240">
+<section id="about"><div class="me"><img src="/static/founder.jpg?v=2027a" alt="{alt}" loading="lazy" width="240" height="240">
 <div><div class="k">&gt; {a_k}</div><h2 style="margin-bottom:14px">AntEx</h2><p>{a1}</p><p>{a2}</p>
 <a class="btn" href="https://x.com/KenigWhales">X ↗</a><a class="btn" href="mailto:antex808@gmail.com">antex808@gmail.com</a></div></div>
 </section>
@@ -173,8 +173,9 @@ _DOCS = {"/privacy": "PRIVACY.md", "/terms": "TERMS.md"}
 def _inline_md(t):
     t = html.escape(t, quote=False)
     t = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
-    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)", r'<a href="\2">\1</a>', t)
-    return re.sub(r"(?<![\"'>=])(https?://[^\s<]+[^\s<.,)])", r'<a href="\1">\1</a>', t)
+    # quotes are excluded from URLs so an href can never be closed early (own files today, safe tomorrow)
+    t = re.sub(r"\[([^\]]+)\]\((https?://[^)\s\"']+)\)", r'<a href="\2">\1</a>', t)
+    return re.sub(r"(?<![\"'>=])(https?://[^\s<\"']+[^\s<.,)\"'])", r'<a href="\1">\1</a>', t)
 
 
 def md_to_html(md):
@@ -292,6 +293,18 @@ def static_file(path):
     except OSError: return None
 
 
+_CSP = ("default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; font-src 'self'; "
+        "form-action 'self'; base-uri 'none'; frame-ancestors 'none'")
+
+
+def _html_headers(h):
+    """No scripts on our pages: a strict CSP and no framing."""
+    h.send_header("X-Content-Type-Options", "nosniff")
+    h.send_header("Content-Security-Policy", _CSP)
+    h.send_header("X-Frame-Options", "DENY")
+    h.send_header("Referrer-Policy", "no-referrer")
+
+
 def _client_ip(h):
     ip = h.client_address[0]
     if ip == "127.0.0.1":
@@ -341,6 +354,7 @@ def serve(checker, port=8080, log=print, grads_every=600):
                 self.send_response(200 if page else 404)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(data)))
+                _html_headers(self)
                 self.end_headers(); self.wfile.write(data); return
             if u.path not in ("/", "/index.html"):
                 self.send_response(404); self.end_headers(); return
@@ -350,7 +364,7 @@ def serve(checker, port=8080, log=print, grads_every=600):
             self.send_response(status)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
-            self.send_header("X-Content-Type-Options", "nosniff")
+            _html_headers(self)
             self.end_headers(); self.wfile.write(data)
 
         def log_message(self, fmt, *args):

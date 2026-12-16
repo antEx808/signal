@@ -45,7 +45,7 @@ def test_card_serial_creator_and_snipers():
     c = Checker(FakeH(data, trades), {}, clock=lambda: now, log=lambda m: None)
     c.refresh_grads()
     card = c.check(MINT, "ru")
-    assert "ещё 5 токенов, ни один не вышел" in card and "~0,9%" in card
+    assert "ещё 5 токенов, ни один не вышел" in card and "~0,9%" not in card   # no unverified stat on the card
     assert "создатель купил на старте 1.50 SOL" in card and "1 кошелёк купил в первую секунду" in card
     assert "3 покупателя" in card
     assert "Создан 10 мин назад" in card and "путь до биржи" in card and "не совет" in card
