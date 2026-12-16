@@ -8,8 +8,10 @@ so a daily hash commits each day's flags before their outcomes.
 
 What this is and is not: these are hashes committed to a public git repository.
 They are not OpenTimestamps receipts; OTS sealing of daily flag files starts in
-January (milestone M1). This branch is append-only: no force-push, no rewritten
-history. GitHub's activity log for the repository records when each push arrived.
+January (milestone M1). Until then the protection is a commitment, not a
+technical guarantee: we do not force-push or rewrite this branch, and GitHub's
+activity log records when each push arrived (but would not keep the content of a
+rewritten branch). Technical protection against rewriting comes with OTS in January.
 
 Scope: files `2026-12-13` and `2026-12-14` are pre-test (pilot) data. They are
 hashed for completeness and are not part of the evaluation. The test covers
