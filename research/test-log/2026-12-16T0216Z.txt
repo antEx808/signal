@@ -1,0 +1,7 @@
+# sha256sum archive/flagb/2026-12-*.jsonl, read on the server 2026-12-16 02:16 UTC
+# transcribed from the screenshot 2026-12-16T0216Z.png (same folder)
+# 2026-12-16.jsonl was still being written (current UTC day): prefix hash
+34b1d2ef635a675b6458bd79bf633d6c74522ef4814f398afcda97e62baa70e9  archive/flagb/2026-12-13.jsonl
+f70caef8281b58077866e520de3b013e783a845fbf8682e371a2a7538ed609c0  archive/flagb/2026-12-14.jsonl
+998554d7e0b858033fb679831729a5b8cb977c5d4880de1ff06e3be8502a0254  archive/flagb/2026-12-15.jsonl
+57b8b7e7e98a67090660a62b77bf1607b27e90a6f7567f98fed246733f7b2502  archive/flagb/2026-12-16.jsonl
