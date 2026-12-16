@@ -1,0 +1,8 @@
+# Server check of the transcription in 2026-12-16T0216Z.txt, run 2026-12-16 ~02:20 UTC
+# (screenshot: 2026-12-16T0216Z.verify.png)
+archive/flagb/2026-12-13.jsonl: OK   (sha256sum -c)
+archive/flagb/2026-12-14.jsonl: OK   (sha256sum -c)
+archive/flagb/2026-12-15.jsonl: OK   (sha256sum -c)
+archive/flagb/2026-12-16.jsonl: prefix OK, first 84 lines = 39194 bytes
+#   check: head -c 39194 archive/flagb/2026-12-16.jsonl | sha256sum
+#   -> 57b8b7e7e98a67090660a62b77bf1607b27e90a6f7567f98fed246733f7b2502
