@@ -100,7 +100,7 @@ border-radius:12px;padding:6px}} .lm div a{{padding:9px 12px;border-radius:8px}}
 </section>
 <section id="more"><div class="k">&gt; {m_k}</div><div class="grid" style="margin-top:20px">
 <a class="box" href="https://t.me/signal_check_sol_bot"><h3>{bot}</h3><p>{bot_d}</p></a>
-<div class="box"><h3>Called It<span class="tag">{soon}</span></h3><p>{ci_d}</p></div>
+<div class="box"><h3>Deepfield<span class="tag">{soon}</span></h3><p>{ci_d}</p></div>
 <a class="box" href="/api/check?mint="><h3>JSON API</h3><p style="font:500 14px JB,monospace">/api/check?mint=…</p></a>
 </div></section>
 <section id="about"><div class="me"><img src="/static/founder.jpg?v=2027a" alt="{alt}" loading="lazy" width="240" height="240">
