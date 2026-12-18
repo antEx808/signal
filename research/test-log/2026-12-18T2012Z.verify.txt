@@ -1,0 +1,9 @@
+# Server-side check of 2026-12-18T2012Z.txt (run on the server, 2026-12-18 ~20:13 UTC)
+# The server downloaded the published file from GitHub and compared each line with
+# sha256 of the first N bytes of its own file: head -c N file | sha256sum
+OK archive/flagb/2026-12-13.jsonl
+OK archive/flagb/2026-12-14.jsonl
+OK archive/flagb/2026-12-15.jsonl
+OK archive/flagb/2026-12-16.jsonl
+OK archive/flagb/2026-12-17.jsonl
+OK archive/flagb/2026-12-18.jsonl
