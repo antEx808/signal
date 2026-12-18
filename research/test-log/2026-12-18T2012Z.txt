@@ -1,0 +1,11 @@
+# sha256 of archive/flagb/2026-12-*.jsonl, read on the server 2026-12-18 ~20:12 UTC
+# format: <sha256 of the first N bytes> <N bytes> <file>; transcribed from 2026-12-18T2012Z.png
+# 13-16 are complete days and match earlier entries; 2026-12-17.jsonl is now complete
+# (full-file hash; its first 762216 bytes were committed in 2026-12-17T2017Z.txt);
+# 2026-12-18.jsonl is still being written (current UTC day): prefix hash of its first 745841 bytes
+34b1d2ef635a675b6458bd79bf633d6c74522ef4814f398afcda97e62baa70e9 471897 archive/flagb/2026-12-13.jsonl
+f70caef8281b58077866e520de3b013e783a845fbf8682e371a2a7538ed609c0 942307 archive/flagb/2026-12-14.jsonl
+998554d7e0b858033fb679831729a5b8cb977c5d4880de1ff06e3be8502a0254 942002 archive/flagb/2026-12-15.jsonl
+76dea634a0984c9acb84663d635d037166687dba8ce128da7be370be51bfca34 941847 archive/flagb/2026-12-16.jsonl
+a32afc1c12c711f21db4fe77efbd113ec49cb77e36cf49a752f5130727e0162f 941996 archive/flagb/2026-12-17.jsonl
+fe041525c645f75ac64975ec7df258a98c96d38acc1a1210bfb85b3dac52d001 745841 archive/flagb/2026-12-18.jsonl
