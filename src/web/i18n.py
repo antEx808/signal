@@ -11,6 +11,7 @@ CARD_LANGS = ("en", "ru")          # languages the token card itself is written 
 T = {}
 
 T["en"] = dict(
+    scale='About 36,000 pump.fun tokens launch a day (full days Dec 14–15, 2026). About 1.7% graduate to a DEX within 48 hours.',
     few='Few facts yet for this token: no other launches, funding or buyers seen so far.',
     sub="Paste a token address. SIGNAL reads public Solana data: who made it, what else they launched, where their SOL came from, how close it is to graduation, who bought first.",
     ph="Token address (…pump)", btn="Check", bad="That doesn't look like a Solana token address.",
@@ -41,6 +42,7 @@ T["en"] = dict(
         "What it doesn't do: no buy or sell advice, no price predictions, no trading. Cards show facts about the past, not forecasts. No account and no request logs."])
 
 T["es"] = dict(
+    scale='Cada día se lanzan unos 36.000 tokens en pump.fun (días completos 14–15 dic 2026). Cerca del 1,7 % se gradúa a un DEX en 48 horas.',
     few='Aún hay pocos datos de este token: no se ven otros lanzamientos, financiación ni compradores.',
     sub="Pega la dirección de un token. SIGNAL lee datos públicos de Solana: quién lo creó, qué más lanzó, de dónde vino su SOL, cuánto le falta para graduarse y quién compró primero.",
     ph="Dirección del token (…pump)", btn="Comprobar", bad="Eso no parece una dirección de token de Solana.",
@@ -73,6 +75,7 @@ T["es"] = dict(
         "Lo que no hace: no aconseja comprar ni vender, no predice precios, no opera. Las fichas muestran hechos pasados, no pronósticos. Sin cuenta y sin registros de consultas."])
 
 T["de"] = dict(
+    scale='Täglich starten rund 36.000 pump.fun-Tokens (volle Tage 14.–15. Dez. 2026). Etwa 1,7 % schaffen innerhalb von 48 Stunden die Graduation zu einer DEX.',
     few='Noch wenige Fakten zu diesem Token: bisher keine anderen Starts, Finanzierung oder Käufer zu sehen.',
     sub="Füge eine Token-Adresse ein. SIGNAL liest öffentliche Solana-Daten: wer ihn erstellt hat, was diese Wallet sonst gestartet hat, woher ihr SOL kam, wie nah er an der Graduation ist und wer zuerst gekauft hat.",
     ph="Token-Adresse (…pump)", btn="Prüfen", bad="Das sieht nicht nach einer Solana-Token-Adresse aus.",
@@ -105,6 +108,7 @@ T["de"] = dict(
         "Was es nicht tut: keine Kauf- oder Verkaufsempfehlungen, keine Kursprognosen, kein Handel. Karten zeigen Fakten aus der Vergangenheit, keine Vorhersagen. Kein Konto und keine Anfrage-Logs."])
 
 T["fr"] = dict(
+    scale='Environ 36 000 tokens pump.fun sont lancés chaque jour (journées complètes des 14–15 déc. 2026). Environ 1,7 % atteignent la graduation vers un DEX en 48 heures.',
     few="Encore peu de faits sur ce token : aucun autre lancement, financement ou acheteur visible pour l'instant.",
     sub="Collez l'adresse d'un token. SIGNAL lit les données publiques de Solana : qui l'a créé, ce qu'il a lancé d'autre, d'où vient son SOL, à quelle distance il est de la graduation, qui a acheté en premier.",
     ph="Adresse du token (…pump)", btn="Vérifier", bad="Cela ne ressemble pas à une adresse de token Solana.",
@@ -137,6 +141,7 @@ T["fr"] = dict(
         "Ce qu'il ne fait pas : aucun conseil d'achat ou de vente, aucune prévision de prix, aucun trading. Les fiches montrent des faits passés, pas des prévisions. Pas de compte et pas de journaux de requêtes."])
 
 T["it"] = dict(
+    scale="Ogni giorno nascono circa 36.000 token su pump.fun (giorni interi 14–15 dic 2026). Circa l'1,7% arriva alla graduation su un DEX entro 48 ore.",
     few='Ancora pochi dati su questo token: finora nessun altro lancio, finanziamento o acquirente visibile.',
     sub="Incolla l'indirizzo di un token. SIGNAL legge i dati pubblici di Solana: chi l'ha creato, cos'altro ha lanciato, da dove arrivano i suoi SOL, quanto manca alla graduation, chi ha comprato per primo.",
     ph="Indirizzo del token (…pump)", btn="Verifica", bad="Non sembra un indirizzo di token Solana.",
@@ -169,6 +174,7 @@ T["it"] = dict(
         "Cosa non fa: nessun consiglio di acquisto o vendita, nessuna previsione di prezzo, nessun trading. Le schede mostrano fatti passati, non previsioni. Nessun account e nessun log delle richieste."])
 
 T["pt"] = dict(
+    scale='Cerca de 36.000 tokens são lançados por dia na pump.fun (dias completos 14–15 dez 2026). Cerca de 1,7% chegam à graduação em um DEX em 48 horas.',
     few='Ainda há poucos dados sobre este token: nenhum outro lançamento, financiamento ou comprador visto até agora.',
     sub="Cole o endereço de um token. O SIGNAL lê dados públicos da Solana: quem o criou, o que mais lançou, de onde veio o seu SOL, quanto falta para a graduação e quem comprou primeiro.",
     ph="Endereço do token (…pump)", btn="Verificar", bad="Isso não parece um endereço de token da Solana.",
@@ -201,6 +207,7 @@ T["pt"] = dict(
         "O que não faz: nenhuma recomendação de compra ou venda, nenhuma previsão de preço, nenhuma negociação. Os cartões mostram fatos passados, não previsões. Sem conta e sem registro de consultas."])
 
 T["pl"] = dict(
+    scale='Każdego dnia na pump.fun startuje około 36 000 tokenów (pełne dni 14–15 gru 2026). Około 1,7% osiąga graduację na DEX w ciągu 48 godzin.',
     few='Na razie mało faktów o tym tokenie: nie widać innych startów, finansowania ani kupujących.',
     sub="Wklej adres tokena. SIGNAL czyta publiczne dane Solany: kto go stworzył, co jeszcze uruchomił, skąd przyszły jego SOL, jak blisko jest do graduacji i kto kupił pierwszy.",
     ph="Adres tokena (…pump)", btn="Sprawdź", bad="To nie wygląda na adres tokena Solany.",
@@ -233,6 +240,7 @@ T["pl"] = dict(
         "Czego nie robi: żadnych porad kupna ani sprzedaży, żadnych prognoz cen, żadnego handlu. Karty pokazują fakty z przeszłości, nie prognozy. Bez konta i bez logów zapytań."])
 
 T["tr"] = dict(
+    scale="pump.fun'da her gün yaklaşık 36.000 token başlatılıyor (tam günler 14–15 Ara 2026). Yaklaşık %1,7'si 48 saat içinde bir DEX'e mezun oluyor.",
     few='Bu token hakkında henüz az veri var: şu ana kadar başka lansman, fonlama veya alıcı görülmedi.',
     sub="Bir token adresi yapıştırın. SIGNAL herkese açık Solana verilerini okur: kimin oluşturduğunu, başka neler başlattığını, SOL'ünün nereden geldiğini, mezuniyete ne kadar yakın olduğunu ve ilk kimin aldığını.",
     ph="Token adresi (…pump)", btn="Kontrol et", bad="Bu bir Solana token adresine benzemiyor.",
@@ -265,6 +273,7 @@ T["tr"] = dict(
         "Yapmadıkları: alım veya satım tavsiyesi yok, fiyat tahmini yok, işlem yok. Kartlar geçmişe dair gerçekleri gösterir, tahmin değil. Hesap yok ve istek kaydı yok."])
 
 T["ru"] = dict(
+    scale='На pump.fun каждый день запускается около 36 000 токенов (полные дни 14–15 дек. 2026). Около 1,7% выходят на биржу в течение 48 часов.',
     few='По этому токену пока мало фактов: других запусков, пополнений и покупателей не видно.',
     sub="Вставьте адрес токена. SIGNAL читает публичные данные Solana: кто его создал, что ещё запускал, откуда пришли его SOL, сколько осталось до выхода на биржу, кто купил первым.",
     ph="Адрес токена (…pump)", btn="Проверить", bad="Не похоже на адрес токена Solana.",
@@ -296,6 +305,7 @@ T["ru"] = dict(
         "Чего здесь нет: советов купить или продать, прогнозов цены, торговли. Карточка — факты о прошлом, не прогноз. Без аккаунтов и без логов запросов."])
 
 T["zh"] = dict(
+    scale='pump.fun 每天约有 36,000 个代币发行（2026 年 12 月 14–15 日全天）。约 1.7% 在 48 小时内毕业到 DEX。',
     few='该代币目前事实很少：尚未看到其他发行、资金来源或买家。',
     sub="粘贴代币地址。SIGNAL 读取 Solana 公开数据：谁创建了它、他们还发行过什么、SOL 从哪里来、距离毕业还有多远、谁最先买入。",
     ph="代币地址（…pump）", btn="检查", bad="这看起来不像 Solana 代币地址。",
@@ -328,6 +338,7 @@ T["zh"] = dict(
         "它不做的事：不提供买卖建议，不预测价格，不进行交易。卡片展示的是过去的事实，而非预测。无需账户，不记录请求。"])
 
 T["ja"] = dict(
+    scale='pump.fun では毎日約 36,000 個のトークンが発行されます（2026 年 12 月 14–15 日の全日）。48 時間以内に DEX へ卒業するのは約 1.7% です。',
     few='このトークンについてはまだ事実が少なく、他のローンチ、資金の流れ、購入者は見えていません。',
     sub="トークンアドレスを貼り付けてください。SIGNAL は Solana の公開データを読み取ります：誰が作ったか、ほかに何を発行したか、SOL の出どころ、卒業までの距離、最初に買ったのは誰か。",
     ph="トークンアドレス（…pump）", btn="チェック", bad="Solana のトークンアドレスではないようです。",

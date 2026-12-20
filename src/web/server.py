@@ -88,6 +88,7 @@ border-radius:12px;padding:6px}} .lm div a{{padding:9px 12px;border-radius:8px}}
 <section class="hero" id="check"><div class="k">&gt; {kicker}</div>
 <h1>SIGNAL check<br><span class="glow">{h1}</span></h1>
 <p class="lead">{sub}</p>
+<p class="small" style="margin:0 0 18px">{scale}</p>
 <form method="get" action="/"><label for="mint" style="position:absolute;left:-9999px">{ph}</label>
 <input id="mint" name="mint" placeholder="{ph}" value="{mint}" autocomplete="off" spellcheck="false">
 <input type="hidden" name="lang" value="{lang}"><button type="submit">{btn}</button></form>
@@ -152,9 +153,13 @@ def pick_lang(raw):
     return raw if raw in LANGS else "en"
 
 
+_HOW_LEAD = re.compile(r"^(?:[👤🎓📈🛒]|⚡)(?:\s*/\s*⚡)?\s*")
+
+
 def how_html(lang="en"):
     title, items = HOW[lang]
-    lis = "".join(f"<li>{html.escape(x)}</li>" for x in items)
+    # the web card shows no emoji (card.py strips them), so the legend drops its leading ones too
+    lis = "".join(f"<li>{html.escape(_HOW_LEAD.sub('', x))}</li>" for x in items)
     return f"<details><summary>{html.escape(title)}</summary><ul>{lis}</ul></details>"
 
 
