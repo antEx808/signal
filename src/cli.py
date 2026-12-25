@@ -45,7 +45,7 @@ def main(argv=None):
     fb.add_argument("--since", help="first UTC hour to process, e.g. 2026-12-12T00"); fb.add_argument("--once", action="store_true")
     fb.add_argument("--interval", type=int, default=600)
     fr = sub.add_parser("flags-report", help="analysis of the registered flag test")
-    fr.add_argument("--dir", default="archive"); fr.add_argument("--start", required=True); fr.add_argument("--end", required=True)
+    fr.add_argument("--dir", default="archive"); fr.add_argument("--start", required=True); fr.add_argument("--end", required=True, help="EXCLUSIVE end, e.g. 2026-12-29T00 for a period ending 28.12 23:59")
     fr.add_argument("--boot", type=int, default=10_000); fr.add_argument("--out", default="flags_report.json")
     fr.add_argument("--amendment-deployed", help="UTC time the amendment-1 code was deployed, e.g. 2026-12-14T02 (default: its registration commit)")
     cs = sub.add_parser("creator-study", help="pre-registered creator-reputation study on the last 2 days")
@@ -82,12 +82,14 @@ def main(argv=None):
         from src.study.flags_report import run as fr_run
         from src.study.flags_report import AMENDMENT1_AT
         amend = utc(a.amendment_deployed) if a.amendment_deployed else AMENDMENT1_AT
-        r = fr_run(a.dir, utc(a.start), utc(a.end), a.boot, amendment_at=amend)
-        if r["read_early"]:
-            sys.exit("Too early: the registered read date for this period is "
-                     + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(r["read_date"]))
-                     + (f" (period extended by {r['extension_s'] // 60} min for archive gaps)" if r["extension_s"] else "")
-                     + ". Nothing was written.")
+        from src.study.flags_report import ReadTooEarly
+        try:
+            r = fr_run(a.dir, utc(a.start), utc(a.end), a.boot, amendment_at=amend)
+        except ReadTooEarly as e:
+            sys.exit(("The archive does not cover the end of the period yet. " if not e.covered else "Too early. ")
+                     + "Registered read date: " + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(e.read_date))
+                     + (f" (period extended by {e.extension // 60} min for archive gaps)" if e.extension else "")
+                     + ". No outcome was read, nothing was written.")
         Path(a.out).write_text(json.dumps(r, indent=1, default=str))
         for k in ("flag_a", "flag_b"):
             x = r[k]
@@ -95,12 +97,13 @@ def main(argv=None):
                   "RR", x["rr"], "CI", x["rr_ci"], "coverage", x["coverage"], "missed", x["missed"], "PASS" if x["pass"] else "FAIL", x["binding"])
         x = r["a_or_b"]
         print("a_or_b (not tested, Flag B sample)", "n", x["n"], "flagged", x["n_flagged"], "RR", x["rr"], "CI", x["rr_ci"],
-              "coverage", x["coverage"], "missed", x["missed"])
+              "coverage", x["coverage"], "missed", x["missed"], "rows without Flag A", x["a_missing"])
+        print("graduations:", r["graduations_source"])
         b = r["flag_b"]
         print("period end", time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(r["window"][1])), "extension min", r["extension_s"] // 60,
               "| population gaps", r["population_gaps"], "| outcome gaps", r["gaps"])
         print("flag_b failed", b["failed"], "hours >5% failed", len(b["hours_failed_over_5pct"]), "outage hours", len(b["outage_hours"]),
-              "excluded outage", b["excluded_outage"], "creations in outage not sampled", b["outage_creations_not_sampled"],
+              "excluded outage", b["excluded_outage"], "creations in outage hours (all)", b["creations_in_outage_hours"],
               "pre-amendment rows", b["pre_amendment_rows"], "excluded gap", b["excluded_gap"])
         print("conditions", b["conditions"], "hours", b["hours"], "skipped", b["hours_skipped"], "median delay s", b["median_delay_s"])
         return 0

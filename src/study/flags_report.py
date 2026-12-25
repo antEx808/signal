@@ -29,34 +29,52 @@ def _read(d):
 
 def archive_gaps(creations, start, end):
     """Intervals longer than 2 h without any archived creation (data-quality gate)."""
-    ts = sorted(int(r["ts"]) for r in creations if start - GAP <= int(r.get("ts") or 0) < end + H48 + GAP)
-    pts = [start] + ts + [end + H48]
+    ts = sorted(int(r["ts"]) for r in creations if start <= int(r.get("ts") or 0) < end + H48)
+    pts = [start] + ts + [end + H48]           # every ts >= start, so the points are in order
     return [(a, b) for a, b in zip(pts, pts[1:]) if b - a > GAP]
 
 
 def population_gaps(creations, start, end):
-    """Gaps > 2 h without any archived creation inside the population window [start, end)."""
-    ts = sorted(int(r["ts"]) for r in creations if start <= int(r.get("ts") or 0) < end)
-    pts = [start] + ts + [end]
+    """Gaps > 2 h without any archived creation inside [start, end). The tail (last creation -> end) counts only
+    when the archive has a creation at or after `end`: a tail with nothing after it is not a gap but the archive
+    not having reached `end` yet, and must never extend the period by itself."""
+    all_ts = sorted(int(r["ts"]) for r in creations if int(r.get("ts") or 0) >= start)
+    ts = [t for t in all_ts if t < end]
+    pts = [start] + ts
+    if all_ts and all_ts[-1] >= end:
+        pts.append(end)
     return [(a, b) for a, b in zip(pts, pts[1:]) if b - a > GAP]
 
 
 def extended_end(creations, start, end):
-    """Prereg: an archive gap longer than 2 h extends the period by the same length. The extension is the SUM of
-    the lengths of all such gaps inside the (extended) period; repeated until it no longer changes."""
+    """Prereg: an archive gap longer than 2 h extends the period by the same length. Extension = SUM of the lengths
+    of all such gaps inside the (extended) period, repeated until stable (a gap inside the added time extends it
+    too). Returns (extended end, extension, covered): covered=False when the archive has no creation at or after
+    the extended end, i.e. the period is not fully in the archive yet."""
     ext = end
-    for _ in range(20):
+    for _ in range(50):
         total = sum(b - a for a, b in population_gaps(creations, start, ext))
         if end + total == ext:
             break
         ext = end + total
-    return ext, ext - end
+    covered = any(int(r.get("ts") or 0) >= ext for r in creations)
+    return ext, ext - end, covered
 
 
-def outage_hours(hours, sample):
-    """Hours of an RPC outage: the collector skipped the hour, or every selected check in it failed.
-    Runs of consecutive such hours lasting 6 h or more are outages; returns the set of their hour starts."""
+class ReadTooEarly(Exception):
+    """Raised before any outcome is read when the registered read date has not come yet."""
+    def __init__(self, read_date, extension, covered):
+        super().__init__(read_date)
+        self.read_date, self.extension, self.covered = read_date, extension, covered
+
+
+def outage_hours(hours, sample, start=None, end=None):
+    """Hours of an RPC outage: the collector skipped the hour, wrote no summary for it at all, or every selected
+    check in it failed. Runs of consecutive such hours lasting 6 h or more are outages; returns their hour starts."""
     bad = set()
+    if start is not None and end is not None:
+        written = {int(h["hour"]) for h in hours}
+        bad.update(h0 for h0 in range(start // 3600 * 3600, end, 3600) if h0 not in written)
     per = defaultdict(lambda: [0, 0])
     for r in sample:
         per[int(r["hour"])][0] += 1
@@ -101,6 +119,8 @@ def rr_stats(rows, n_boot=10_000, seed=7):
              "missed_le_20pct": bool(out["missed"] is not None and out["missed"] <= 0.20)}
     out["rules"] = rules; out["pass"] = all(rules.values())
     out["binding"] = [k for k, v in rules.items() if not v] or None
+    if gf + gu == 0:                                   # no graduates at all: rule 3 is undefined, no verdict
+        out["pass"], out["binding"] = None, ["no_graduates_no_verdict"]
     return out
 
 
@@ -108,19 +128,25 @@ def run(archive_dir, start, end, n_boot=10_000, amendment_at=AMENDMENT1_AT, now=
     import time as _time
     root = Path(archive_dir)
     creations = _read(root / "creations")
-    end_registered = end
-    end, extension = extended_end(creations, start, end)
-    read_date = end + READ_BUFFER
-    grads = {}
-    for g in _read(root / "graduations"): grads.setdefault(g["mint"], int(g.get("ts") or 0))
-    gaps = archive_gaps(creations, start, end)
-    in_gap = lambda t: any(a < t + H48 and b > t for a, b in gaps)   # outcome window overlaps a gap
-
-    # The archive can repeat a mint; every mint counts once, at its FIRST appearance.
+    # The archive can repeat a mint; every mint counts once, at its FIRST appearance — also for gaps, so a repeated
+    # row with a later timestamp can never "fill" an archive gap.
     first = {}
     for r in creations:
         m, t = r.get("mint"), int(r.get("ts") or 0)
         if m and r.get("creator") and (m not in first or t < int(first[m]["ts"])): first[m] = r
+    uniq = list(first.values())
+    end_registered = end
+    end, extension, covered = extended_end(uniq, start, end)
+    read_date = end + READ_BUFFER
+    if (now if now is not None else _time.time()) < read_date or not covered:
+        raise ReadTooEarly(read_date, extension, covered)      # nothing about outcomes has been read
+    # Graduations: the collector writes only MigrateV2 by the pump.fun migration account (collector.py); earliest wins
+    grads = {}
+    for g in _read(root / "graduations"):
+        t = int(g.get("ts") or 0)
+        if g.get("mint") and (g["mint"] not in grads or t < grads[g["mint"]]): grads[g["mint"]] = t
+    gaps = archive_gaps(uniq, start, end)
+    in_gap = lambda t: any(a < t + H48 and b > t for a, b in gaps)   # outcome window overlaps a gap
     by_creator = defaultdict(list)
     for m, r in first.items(): by_creator[r["creator"]].append((int(r["ts"]), m))
     pop = sorted((r for r in first.values() if start <= int(r["ts"]) < end), key=lambda r: int(r["ts"]))
@@ -144,7 +170,7 @@ def run(archive_dir, start, end, n_boot=10_000, amendment_at=AMENDMENT1_AT, now=
         if first.get(r["mint"]) and int(first[r["mint"]]["ts"]) != int(r["T"]): dup_sample_rows += 1; continue
         seen_b.add(r["mint"]); sample.append(r)
     hours = [h for h in _read(root / "flagb") if "creations" in h and start <= int(h.get("hour") or 0) < end]
-    outage = outage_hours(hours, sample)
+    outage = outage_hours(hours, sample, start, end)
     # hourly failure share (data-quality event when > 5%), over the whole sample before any exclusion
     per_hour = defaultdict(lambda: [0, 0])
     for r in sample:
@@ -152,7 +178,7 @@ def run(archive_dir, start, end, n_boot=10_000, amendment_at=AMENDMENT1_AT, now=
         per_hour[int(r["hour"])][1] += not r.get("ok")
     fail_hours = sorted(h for h, (n, f) in per_hour.items() if n and f / n > FAIL_SHARE)
     # exclusions, each row counted once, in this order: pre-amendment, outage, failed, archive gap
-    rows_b, rows_ab, failed, excl_gap_b, pre_amend, in_outage = [], [], 0, 0, 0, 0
+    rows_b, rows_ab, failed, excl_gap_b, pre_amend, in_outage, a_missing, used = [], [], 0, 0, 0, 0, 0, []
     for r in sample:
         if int(r.get("computed_at") or 0) < amendment_at: pre_amend += 1; continue
         if int(r["hour"]) in outage: in_outage += 1; continue
@@ -161,23 +187,27 @@ def run(archive_dir, start, end, n_boot=10_000, amendment_at=AMENDMENT1_AT, now=
         g = graduated48(r["mint"], int(r["T"]))
         fb = bool(r["result"]["flag_b"])
         rows_b.append((r["creator"], fb, g))
+        used.append(r)
         # «A or B», reported not tested: on the Flag B sample (the only population where both flags exist)
-        rows_ab.append((r["creator"], fb or bool(flag_a_of.get(r["mint"])), g))
-    outage_creations = sum(1 for r in pop if int(r["ts"]) // 3600 * 3600 in outage)
-    conds = defaultdict(int)
-    for r in sample:
-        if r.get("ok"):
-            for k in ("cond_chain", "cond_hidden", "cond_serial"): conds[k] += bool(r["result"].get(k))
+        if r["mint"] not in flag_a_of:
+            a_missing += 1                      # never silently «no Flag A»
+            continue
+        rows_ab.append((r["creator"], fb or flag_a_of[r["mint"]], g))
+    # all creations in outage hours (eligible or not — eligibility of unsampled tokens is unknown)
+    creations_in_outage = sum(1 for r in pop if int(r["ts"]) // 3600 * 3600 in outage)
+    conds = defaultdict(int)                    # only rows in the test (after every exclusion)
+    for r in used:
+        for k in ("cond_chain", "cond_hidden", "cond_serial"): conds[k] += bool(r["result"].get(k))
     return {"window": [start, end], "window_registered_end": end_registered, "extension_s": extension,
-            "read_date": read_date, "read_early": (now if now is not None else _time.time()) < read_date,
-            "gaps": gaps, "population_gaps": population_gaps(creations, start, end),
+            "read_date": read_date, "graduations_source": "collector: MigrateV2 by the pump.fun migration account",
+            "gaps": gaps, "population_gaps": population_gaps(uniq, start, end),
             "dedup": {"duplicate_creation_rows": dup_creation_rows, "duplicate_sample_rows": dup_sample_rows},
             "flag_a": {**rr_stats(rows_a, n_boot), "excluded_gap": excl_gap},
             "flag_b": {**rr_stats(rows_b, n_boot), "failed": failed, "excluded_gap": excl_gap_b, "conditions": dict(conds),
                        "hours": len(hours), "hours_skipped": sum(1 for h in hours if h.get("skipped")),
                        "hours_failed_over_5pct": fail_hours, "outage_hours": sorted(outage),
-                       "excluded_outage": in_outage, "outage_creations_not_sampled": outage_creations,
+                       "excluded_outage": in_outage, "creations_in_outage_hours": creations_in_outage,
                        "pre_amendment_rows": pre_amend, "amendment_at": amendment_at,
-                       "median_delay_s": sorted(r["delay_s"] for r in sample)[len(sample) // 2] if sample else None},
-            "a_or_b": {**rr_stats(rows_ab, n_boot), "tested": False,
+                       "median_delay_s": sorted(r["delay_s"] for r in used)[len(used) // 2] if used else None},
+            "a_or_b": {**rr_stats(rows_ab, n_boot), "tested": False, "pass": None, "binding": None, "a_missing": a_missing,
                        "population": "Flag B sample (fresh creators, <= 2 prior launches); flagged = Flag A or Flag B"}}

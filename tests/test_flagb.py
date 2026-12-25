@@ -1,3 +1,4 @@
+import pytest
 import json, time
 from src.funding import CreatorIndex
 from src.study.flag_b import FlagBCollector, score
@@ -156,18 +157,73 @@ def test_index_keeps_earliest_ts(tmp_path):
 
 
 def test_report_extends_period_by_gaps_and_sets_read_date(tmp_path):
-    from src.study.flags_report import extended_end, READ_BUFFER
+    from src.study.flags_report import extended_end, READ_BUFFER, ReadTooEarly
     base = H0
-    # creations every 30 min, except a 5-hour hole: the period is extended by the hole minus nothing (sum of gaps > 2 h)
-    ts = [base + 1800 * i for i in range(0, 20)] + [base + 1800 * 19 + 5 * 3600 + 1800 * i for i in range(0, 40)]
+    # creations every 30 min with one 5-hour hole, archive running well past the period end
+    ts = [base + 1800 * i for i in range(0, 20)] + [base + 1800 * 19 + 5 * 3600 + 1800 * i for i in range(0, 120)]
     rows = [{"mint": f"m{i}pump", "creator": f"C{i}", "ts": t} for i, t in enumerate(ts)]
     end = base + 24 * 3600
-    ext, extra = extended_end(rows, base, end)
-    assert extra == 5 * 3600 and ext == end + 5 * 3600
+    ext, extra, covered = extended_end(rows, base, end)
+    assert extra == 5 * 3600 and ext == end + 5 * 3600 and covered
     write(tmp_path, "creations", rows)
     write(tmp_path, "graduations", [])
-    r = run(tmp_path, base, end, n_boot=50, amendment_at=0, now=ext + READ_BUFFER - 1)
-    assert r["read_date"] == ext + READ_BUFFER and r["read_early"] is True and r["extension_s"] == 5 * 3600
+    with pytest.raises(ReadTooEarly) as e:
+        run(tmp_path, base, end, n_boot=50, amendment_at=0, now=ext + READ_BUFFER - 1)
+    assert e.value.read_date == ext + READ_BUFFER
+    r = run(tmp_path, base, end, n_boot=50, amendment_at=0, now=ext + READ_BUFFER)
+    assert r["read_date"] == ext + READ_BUFFER and r["extension_s"] == 5 * 3600
+
+
+def test_extension_does_not_run_away_when_the_archive_stops():
+    from src.study.flags_report import extended_end
+    base = H0
+    # last creation 5 h before the period end and nothing after: the tail is not a gap, no self-extension
+    rows = [{"mint": f"s{i}pump", "creator": "C", "ts": base + 1800 * i} for i in range(0, 39)]
+    end = base + 24 * 3600
+    ext, extra, covered = extended_end(rows, base, end)
+    assert extra == 0 and ext == end and covered is False
+
+
+def test_early_run_never_reads_graduations(tmp_path, monkeypatch):
+    from src.study import flags_report as fr
+    base = H0
+    write(tmp_path, "creations", [{"mint": f"e{i}pump", "creator": "C", "ts": base + 1800 * i} for i in range(0, 200)])
+    write(tmp_path, "graduations", [{"mint": "e1pump", "ts": base + 10}])
+    real = fr._read
+
+    def guarded(d):
+        assert "graduations" not in str(d), "outcomes read before the read date"
+        return real(d)
+    monkeypatch.setattr(fr, "_read", guarded)
+    with pytest.raises(fr.ReadTooEarly):
+        fr.run(tmp_path, base, base + 24 * 3600, n_boot=50, amendment_at=0, now=base + 25 * 3600)
+
+
+def test_gaps_ignore_creations_before_start_and_duplicates_do_not_fill_gaps(tmp_path):
+    from src.study.flags_report import archive_gaps
+    base = H0
+    rows = [{"mint": "early", "creator": "C", "ts": base - 5000}] + \
+           [{"mint": f"g{i}pump", "creator": "C", "ts": base + 3 * 3600 + 1800 * i} for i in range(0, 200)]
+    gaps = archive_gaps(rows, base, base + 24 * 3600)
+    assert gaps and gaps[0] == (base, base + 3 * 3600)            # the leading 3 h gap is found, nothing negative
+    # a 4 h hole; a repeated sighting (later timestamp) of an earlier mint inside it must not hide it
+    rows = [{"mint": f"h{i}pump", "creator": "C", "ts": base + 1800 * i} for i in range(0, 10)]            # up to +4.5 h
+    rows += [{"mint": f"k{i}pump", "creator": "C", "ts": base + 9 * 3600 + 1800 * i} for i in range(0, 200)]
+    rows += [{"mint": "h0pump", "creator": "C", "ts": base + 6 * 3600}]                                    # repeat
+    write(tmp_path, "creations", rows)
+    write(tmp_path, "graduations", [])
+    r = run(tmp_path, base, base + 24 * 3600, n_boot=50, amendment_at=0, now=base + 400 * 3600)
+    assert (base + 4 * 3600 + 1800, base + 9 * 3600) in r["population_gaps"]
+
+
+def test_earliest_graduation_wins(tmp_path):
+    base = H0
+    rows = [{"mint": f"q{i}pump", "creator": f"Q{i}", "ts": base + 1800 * i} for i in range(0, 200)]
+    write(tmp_path, "creations", rows)
+    # same mint graduates twice in the file, later row first: the earliest (inside 48 h) must be used
+    write(tmp_path, "graduations", [{"mint": "q0pump", "ts": base + 60 * 3600}, {"mint": "q0pump", "ts": base + 3600}])
+    r = run(tmp_path, base, base + 3 * 3600, n_boot=50, amendment_at=0, now=base + 400 * 3600)
+    assert r["flag_a"]["grad_unflagged"] + r["flag_a"]["grad_flagged"] == 1
 
 
 def test_report_flag_b_exclusions_in_order_and_a_or_b(tmp_path):
@@ -178,18 +234,19 @@ def test_report_flag_b_exclusions_in_order_and_a_or_b(tmp_path):
     write(tmp_path, "graduations", [])
     res = lambda f: {"flag_b": f, "cond_chain": f, "cond_hidden": False, "cond_serial": False}
     sample = []
-    # hour 0: computed before the amendment -> pre-amendment, not test data
     sample.append({"mint": "x0pump", "T": base, "creator": "X0", "hour": base, "ok": True, "computed_at": base + 10, "result": res(True)})
-    # hour 1: one failed check of two -> 50% failed: a data-quality hour
     sample.append({"mint": "x6pump", "T": base + 3600, "creator": "X6", "hour": base + 3600, "ok": False, "computed_at": base + 9000, "result": None})
     sample.append({"mint": "x7pump", "T": base + 4200, "creator": "X7", "hour": base + 3600, "ok": True, "computed_at": base + 9000, "result": res(False)})
-    write(tmp_path, "flagb", [{**s_, "ts": s_["T"], "delay_s": 60} for s_ in sample])
-    r = run(tmp_path, base, base + 6 * 3600, n_boot=50, amendment_at=base + 1000)
+    hours = [{"hour": base + 3600 * k, "ts": base + 3600 * k, "creations": 6} for k in range(6)]
+    write(tmp_path, "flagb", [{**s_, "ts": s_["T"], "delay_s": 60} for s_ in sample] + hours)
+    r = run(tmp_path, base, base + 6 * 3600, n_boot=50, amendment_at=base + 1000, now=base + 400 * 3600)
     b = r["flag_b"]
     assert b["pre_amendment_rows"] == 1 and b["failed"] == 1 and b["n"] == 1
     assert b["hours_failed_over_5pct"] == [base + 3600]
-    assert r["a_or_b"]["tested"] is False and r["a_or_b"]["n"] == 1
-    # outage: 6 consecutive skipped hours form an outage, 5 do not
+    assert b["conditions"] == {"cond_chain": 0, "cond_hidden": 0, "cond_serial": 0}     # only the included row
+    assert r["a_or_b"]["tested"] is False and r["a_or_b"]["pass"] is None and r["a_or_b"]["n"] == 1
+    # outage: 6 consecutive skipped (or unwritten) hours form an outage, 5 do not
     hrs = [{"hour": base + 3600 * k, "skipped": "outside_rpc_window"} for k in range(6)]
     assert outage_hours(hrs, []) == {base + 3600 * k for k in range(6)}
     assert outage_hours(hrs[:5], []) == set()
+    assert outage_hours([], [], base, base + 6 * 3600) == {base + 3600 * k for k in range(6)}
