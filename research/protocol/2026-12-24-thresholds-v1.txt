@@ -1,0 +1,10 @@
+Thresholds protocol v1 — pre-registered before looking at outcomes by group
+(how creator-pace levels and the one-time-wallet threshold will be chosen and tested on the launch archive)
+
+sha256:  c0ceca833c2884fc63e77b43f3836948582adadab8635283c86755fa4d792bd6
+file:    docs/thresholds_protocol_v1.md (private repository, commit dfcff21a4aa2ba6e91a94ba7ee43c3f58a00fc90)
+fixed:   2026-12-25T00:15Z
+reviewed: two independent AI reviewers confirmed no blockers before fixing.
+
+The text stays private until results are published; anyone shown the file later can recompute the hash.
+Any change becomes v1.1 with a new hash; this one is never edited.
