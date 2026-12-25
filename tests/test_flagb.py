@@ -62,7 +62,7 @@ def test_report_flag_a_no_lookahead(tmp_path):
     rows += [{"mint": f"fill{i}pump", "creator": f"F{i}", "ts": base + 1800 * i} for i in range(1, 100)]
     write(tmp_path, "creations", rows)
     write(tmp_path, "graduations", [{"mint": "old0pump", "ts": base + 100}, {"mint": "nicepump", "ts": base + 1000}])
-    r = run(tmp_path, base, base + 3600, n_boot=200)
+    r = run(tmp_path, base, base + 3600, n_boot=200, amendment_at=0)
     # old0 graduated AFTER T -> must not clear Flag A for testpump
     assert r["flag_a"]["n_flagged"] == 1 and r["flag_a"]["grad_unflagged"] == 1
 
@@ -142,7 +142,7 @@ def test_report_dedups_creations_and_sample(tmp_path):
               {"mint": "testpump", "T": base, "creator": "S", "hour": base, "ok": True, "computed_at": base + 200, "result": res},
               {"mint": "testpump", "T": base + 4000, "creator": "S", "hour": base + 3600, "ok": True, "computed_at": base + 300, "result": res}]
     write(tmp_path, "flagb", [{**r, "ts": r["T"], "delay_s": 60} for r in sample])
-    r = run(tmp_path, base, base + 3600 * 3, n_boot=100)
+    r = run(tmp_path, base, base + 3600 * 3, n_boot=100, amendment_at=0)
     assert r["flag_a"]["n_flagged"] == 0
     assert r["flag_b"]["n"] == 1 and r["dedup"]["duplicate_sample_rows"] == 2
     assert r["dedup"]["duplicate_creation_rows"] == 3
@@ -153,3 +153,43 @@ def test_index_keeps_earliest_ts(tmp_path):
                                   {"mint": "zpump", "creator": "Z", "ts": H0 + 5}])
     idx = CreatorIndex(tmp_path, clock=lambda: H0).refresh()
     assert idx.tokens_of("Z") == {"zpump": H0 + 5}
+
+
+def test_report_extends_period_by_gaps_and_sets_read_date(tmp_path):
+    from src.study.flags_report import extended_end, READ_BUFFER
+    base = H0
+    # creations every 30 min, except a 5-hour hole: the period is extended by the hole minus nothing (sum of gaps > 2 h)
+    ts = [base + 1800 * i for i in range(0, 20)] + [base + 1800 * 19 + 5 * 3600 + 1800 * i for i in range(0, 40)]
+    rows = [{"mint": f"m{i}pump", "creator": f"C{i}", "ts": t} for i, t in enumerate(ts)]
+    end = base + 24 * 3600
+    ext, extra = extended_end(rows, base, end)
+    assert extra == 5 * 3600 and ext == end + 5 * 3600
+    write(tmp_path, "creations", rows)
+    write(tmp_path, "graduations", [])
+    r = run(tmp_path, base, end, n_boot=50, amendment_at=0, now=ext + READ_BUFFER - 1)
+    assert r["read_date"] == ext + READ_BUFFER and r["read_early"] is True and r["extension_s"] == 5 * 3600
+
+
+def test_report_flag_b_exclusions_in_order_and_a_or_b(tmp_path):
+    from src.study.flags_report import outage_hours
+    base = H0
+    rows = [{"mint": f"x{i}pump", "creator": f"X{i}", "ts": base + 600 * i} for i in range(0, 6 * 60)]   # 60 h, no archive gaps
+    write(tmp_path, "creations", rows)
+    write(tmp_path, "graduations", [])
+    res = lambda f: {"flag_b": f, "cond_chain": f, "cond_hidden": False, "cond_serial": False}
+    sample = []
+    # hour 0: computed before the amendment -> pre-amendment, not test data
+    sample.append({"mint": "x0pump", "T": base, "creator": "X0", "hour": base, "ok": True, "computed_at": base + 10, "result": res(True)})
+    # hour 1: one failed check of two -> 50% failed: a data-quality hour
+    sample.append({"mint": "x6pump", "T": base + 3600, "creator": "X6", "hour": base + 3600, "ok": False, "computed_at": base + 9000, "result": None})
+    sample.append({"mint": "x7pump", "T": base + 4200, "creator": "X7", "hour": base + 3600, "ok": True, "computed_at": base + 9000, "result": res(False)})
+    write(tmp_path, "flagb", [{**s_, "ts": s_["T"], "delay_s": 60} for s_ in sample])
+    r = run(tmp_path, base, base + 6 * 3600, n_boot=50, amendment_at=base + 1000)
+    b = r["flag_b"]
+    assert b["pre_amendment_rows"] == 1 and b["failed"] == 1 and b["n"] == 1
+    assert b["hours_failed_over_5pct"] == [base + 3600]
+    assert r["a_or_b"]["tested"] is False and r["a_or_b"]["n"] == 1
+    # outage: 6 consecutive skipped hours form an outage, 5 do not
+    hrs = [{"hour": base + 3600 * k, "skipped": "outside_rpc_window"} for k in range(6)]
+    assert outage_hours(hrs, []) == {base + 3600 * k for k in range(6)}
+    assert outage_hours(hrs[:5], []) == set()

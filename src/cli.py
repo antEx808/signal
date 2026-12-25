@@ -47,6 +47,7 @@ def main(argv=None):
     fr = sub.add_parser("flags-report", help="analysis of the registered flag test")
     fr.add_argument("--dir", default="archive"); fr.add_argument("--start", required=True); fr.add_argument("--end", required=True)
     fr.add_argument("--boot", type=int, default=10_000); fr.add_argument("--out", default="flags_report.json")
+    fr.add_argument("--amendment-deployed", help="UTC time the amendment-1 code was deployed, e.g. 2026-12-14T02 (default: its registration commit)")
     cs = sub.add_parser("creator-study", help="pre-registered creator-reputation study on the last 2 days")
     cs.add_argument("--out", default="creator_study.json")
     a = ap.parse_args(argv)
@@ -79,14 +80,29 @@ def main(argv=None):
         fb_forever(col, a.interval); return 0
     if a.cmd == "flags-report":
         from src.study.flags_report import run as fr_run
-        r = fr_run(a.dir, utc(a.start), utc(a.end), a.boot)
+        from src.study.flags_report import AMENDMENT1_AT
+        amend = utc(a.amendment_deployed) if a.amendment_deployed else AMENDMENT1_AT
+        r = fr_run(a.dir, utc(a.start), utc(a.end), a.boot, amendment_at=amend)
+        if r["read_early"]:
+            sys.exit("Too early: the registered read date for this period is "
+                     + time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(r["read_date"]))
+                     + (f" (period extended by {r['extension_s'] // 60} min for archive gaps)" if r["extension_s"] else "")
+                     + ". Nothing was written.")
         Path(a.out).write_text(json.dumps(r, indent=1, default=str))
         for k in ("flag_a", "flag_b"):
             x = r[k]
             print(k, "n", x["n"], "flagged", x["n_flagged"], "rate_f", x["rate_flagged"], "rate_u", x["rate_unflagged"],
                   "RR", x["rr"], "CI", x["rr_ci"], "coverage", x["coverage"], "missed", x["missed"], "PASS" if x["pass"] else "FAIL", x["binding"])
-        print("gaps", r["gaps"], "| flag_b failed", r["flag_b"]["failed"], "conditions", r["flag_b"]["conditions"],
-              "hours", r["flag_b"]["hours"], "skipped", r["flag_b"]["hours_skipped"], "median delay s", r["flag_b"]["median_delay_s"])
+        x = r["a_or_b"]
+        print("a_or_b (not tested, Flag B sample)", "n", x["n"], "flagged", x["n_flagged"], "RR", x["rr"], "CI", x["rr_ci"],
+              "coverage", x["coverage"], "missed", x["missed"])
+        b = r["flag_b"]
+        print("period end", time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(r["window"][1])), "extension min", r["extension_s"] // 60,
+              "| population gaps", r["population_gaps"], "| outcome gaps", r["gaps"])
+        print("flag_b failed", b["failed"], "hours >5% failed", len(b["hours_failed_over_5pct"]), "outage hours", len(b["outage_hours"]),
+              "excluded outage", b["excluded_outage"], "creations in outage not sampled", b["outage_creations_not_sampled"],
+              "pre-amendment rows", b["pre_amendment_rows"], "excluded gap", b["excluded_gap"])
+        print("conditions", b["conditions"], "hours", b["hours"], "skipped", b["hours_skipped"], "median delay s", b["median_delay_s"])
         return 0
     if a.cmd == "creator-study":
         from src.study.creator_rep import run
