@@ -1,0 +1,22 @@
+# sha256 of archive/flagb/2026-12-*.jsonl, read on the server 2026-12-27 ~21:31 UTC
+# format: <sha256> <bytes> <file>; transcribed from 2026-12-27T2131Z.png (cropped: hash and size lines only)
+# 13-17: hash lines scrolled off the screen; sizes match earlier entries exactly. 18: only the hash tail ...0e5d75b5a3083 is visible, it matches 2026-12-26T2057Z.txt; size matches.
+# 19-25: hashes and sizes match 2026-12-26T2057Z.txt exactly;
+# 2026-12-26.jsonl is now complete (its first 785223 bytes were committed in 2026-12-26T2057Z.txt; that prefix was not re-hashed here);
+# 2026-12-27.jsonl is still being written (current UTC day): hash of the file as it was at read time, 824765 bytes;
+# total 13543681 bytes.
+(hash not visible) 471897 archive/flagb/2026-12-13.jsonl
+(hash not visible) 942307 archive/flagb/2026-12-14.jsonl
+(hash not visible) 942002 archive/flagb/2026-12-15.jsonl
+(hash not visible) 941847 archive/flagb/2026-12-16.jsonl
+(hash not visible) 941996 archive/flagb/2026-12-17.jsonl
+(hash not visible) 941910 archive/flagb/2026-12-18.jsonl
+2b4a2f5fbbcfb6757aaa834bbbc1f5432ca5c9cdb42e84a9bd9f69d851abd28a 942261 archive/flagb/2026-12-19.jsonl
+71c93aa032f40cd77b678dc150a3d8f8689e514b72c41a03d9b9f02eb3894b98 942204 archive/flagb/2026-12-20.jsonl
+498c7d33a1cef6bccc721349ab9cea80dedc8e3189423c3100f7345f69d82519 942609 archive/flagb/2026-12-21.jsonl
+70525048c1c7259f6abacc7cc7c4a3cd2e3f5932c961e85b44b884a637a0d240 941830 archive/flagb/2026-12-22.jsonl
+d902fb79941ccceadbb8f7ce88f2ee2c194772231d7b7b390125559d01cb8122 941905 archive/flagb/2026-12-23.jsonl
+670da83ef0d891327c1edf8c9487ffa5e515342d92f6bd314e1953a8da158ea7 942032 archive/flagb/2026-12-24.jsonl
+6b66c1a269da0203649ddf58d63b8c9f06e273913f6f6ed7b0c5211830c8c2bb 942133 archive/flagb/2026-12-25.jsonl
+1be2b0b19f58e59a8f99006b882f6976abe18c75ef42b681e563d4f06d219e8c 941983 archive/flagb/2026-12-26.jsonl
+c49366a69480f23fd15b2a7d680b8c67c514d6ba03686614ddd15f855794cef3 824765 archive/flagb/2026-12-27.jsonl
