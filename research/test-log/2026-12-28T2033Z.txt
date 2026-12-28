@@ -1,0 +1,9 @@
+# sha256 of the last three archive/flagb/2026-12-*.jsonl files, read on the server 2026-12-28 20:33:12 UTC
+# format: <sha256> <bytes> <file>; transcribed from 2026-12-28T2033Z.png (cropped: date, hash and size lines only)
+# earlier files (13-25) were not listed this time; their last entries are in 2026-12-27T2131Z.txt
+# 26: hash and size match 2026-12-27T2131Z.txt exactly;
+# 2026-12-27.jsonl is now complete (its first 824765 bytes were committed in 2026-12-27T2131Z.txt; that prefix was not re-hashed here);
+# 2026-12-28.jsonl is still being written (current UTC day): hash of the file as it was at read time, 785166 bytes.
+1be2b0b19f58e59a8f99006b882f6976abe18c75ef42b681e563d4f06d219e8c 941983 archive/flagb/2026-12-26.jsonl
+17226837d848a505d255e801b3a50768f639c2638cab81796ff4f771e56d51ac 942436 archive/flagb/2026-12-27.jsonl
+01e15d1a39b1735b92d3984f849e2db9b1a6f9e6fe326b35189e70f16adab58f 785166 archive/flagb/2026-12-28.jsonl
