@@ -1,0 +1,27 @@
+# FINAL flag-file record of the test period, before outcomes are read.
+# sha256 of every archive/flagb/2026-12-*.jsonl file and hours.jsonl, read on the server 2026-12-30 14:54:13 and 14:54:57 UTC
+# format: <sha256> <bytes> <file>; transcribed from the two cropped screenshots _a.png and _b.png
+# 13-27: every hash and size matches earlier entries in this folder
+# 2026-12-28.jsonl: last day of the creation window, complete, 2016 rows; full hash recorded here for the first time
+# (its first 785166 bytes were hashed in 2026-12-28T2033Z.txt; that prefix was not re-hashed here)
+# 29 and 30: written after the window closed, NOT part of the test; 2026-12-30.jsonl and hours.jsonl are still being written
+# This record was planned for 2026-12-29 and made on 2026-12-30, before the last 48 h outcome window ends (23:59 UTC).
+34b1d2ef635a675b6458bd79bf633d6c74522ef4814f398afcda97e62baa70e9 471897 archive/flagb/2026-12-13.jsonl
+f70caef8281b58077866e520de3b013e783a845fbf8682e371a2a7538ed609c0 942307 archive/flagb/2026-12-14.jsonl
+998554d7e0b858033fb679831729a5b8cb977c5d4880de1ff06e3be8502a0254 942002 archive/flagb/2026-12-15.jsonl
+76dea634a0984c9acb84663d635d037166687dba8ce128da7be370be51bfca34 941847 archive/flagb/2026-12-16.jsonl
+a32afc1c12c711f21db4fe77efbd113ec49cb77e36cf49a752f5130727e0162f 941996 archive/flagb/2026-12-17.jsonl
+228d4b9a00a542c509ce494e41dd8e197feb22f42b55ce1994b0e5d75b5a3083 941910 archive/flagb/2026-12-18.jsonl
+2b4a2f5fbbcfb6757aaa834bbbc1f5432ca5c9cdb42e84a9bd9f69d851abd28a 942261 archive/flagb/2026-12-19.jsonl
+71c93aa032f40cd77b678dc150a3d8f8689e514b72c41a03d9b9f02eb3894b98 942204 archive/flagb/2026-12-20.jsonl
+498c7d33a1cef6bccc721349ab9cea80dedc8e3189423c3100f7345f69d82519 942609 archive/flagb/2026-12-21.jsonl
+70525048c1c7259f6abacc7cc7c4a3cd2e3f5932c961e85b44b884a637a0d240 941830 archive/flagb/2026-12-22.jsonl
+d902fb79941ccceadbb8f7ce88f2ee2c194772231d7b7b390125559d01cb8122 941905 archive/flagb/2026-12-23.jsonl
+670da83ef0d891327c1edf8c9487ffa5e515342d92f6bd314e1953a8da158ea7 942032 archive/flagb/2026-12-24.jsonl
+6b66c1a269da0203649ddf58d63b8c9f06e273913f6f6ed7b0c5211830c8c2bb 942133 archive/flagb/2026-12-25.jsonl
+1be2b0b19f58e59a8f99006b882f6976abe18c75ef42b681e563d4f06d219e8c 941983 archive/flagb/2026-12-26.jsonl
+17226837d848a505d255e801b3a50768f639c2638cab81796ff4f771e56d51ac 942436 archive/flagb/2026-12-27.jsonl
+ad04103d40fb9bd07b84630d23a11b9d3d5d2e712150c4045846222685148550 941835 archive/flagb/2026-12-28.jsonl
+5025cb77e00b709215ec13219398c873fd900eb0db883d8f3bc9b362af4d0146 942039 archive/flagb/2026-12-29.jsonl
+cb48bfb12af8afe4b51aa9ec3492680dff7ab33294b275a3fb2adf30a273827e 549834 archive/flagb/2026-12-30.jsonl
+c4f301d81dada1f4e4fb8761f61105b3ad58afa13a4181ed4189db8e677ef5c8 59014 archive/flagb/hours.jsonl
