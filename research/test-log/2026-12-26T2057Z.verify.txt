@@ -1,0 +1,18 @@
+# Server-side check of 2026-12-26T2057Z.txt, run on the server 2027-01-01 00:07:39 UTC, before any outcome was read
+# command: fetch the committed file from raw.githubusercontent.com and recompute each hash over its first N bytes (read-only)
+# done late: this record was not checked on the day it was made
+OK archive/flagb/2026-12-13.jsonl
+OK archive/flagb/2026-12-14.jsonl
+OK archive/flagb/2026-12-15.jsonl
+OK archive/flagb/2026-12-16.jsonl
+OK archive/flagb/2026-12-17.jsonl
+OK archive/flagb/2026-12-18.jsonl
+OK archive/flagb/2026-12-19.jsonl
+OK archive/flagb/2026-12-20.jsonl
+OK archive/flagb/2026-12-21.jsonl
+OK archive/flagb/2026-12-22.jsonl
+OK archive/flagb/2026-12-23.jsonl
+OK archive/flagb/2026-12-24.jsonl
+OK archive/flagb/2026-12-25.jsonl
+OK archive/flagb/2026-12-26.jsonl
+# 14 of 14 match; all nine records checked at that time: 94 of 94
