@@ -3,7 +3,8 @@
 # Usage: bash update_web.sh COMMIT     Undo: bash update_web.sh undo
 set -u
 DIR="${APP_DIR:-/root/annwn}"; SVC="${WEB_SERVICE:-annwn-web}"; W="$DIR/src/web"; OLD="$DIR/../web.before-dark"
-OLD_SHA=506a3b24160cf45fda48ad678827b84f14aa9b7c79d3bb31a2bfbeb3fddc5415
+# server.py versions this script may replace
+KNOWN="506a3b24160cf45fda48ad678827b84f14aa9b7c79d3bb31a2bfbeb3fddc5415 3da66c25b4c34102bf7451db78aa2cc121776bfd39b0e805091081cad2dc9a7d 1fa29bac5986e444cd8f2b6fcac2b4975f42c332e6242510fc8196e7e31af035"
 FILES="server.py icon.png bg.jpg og.jpg emblem.webp sg.woff2 jbm.woff2 FONTS-LICENSE.txt"
 # Right after a start the main page waits for the first read of the chain, so the check asks a page that needs no data, for up to 90 s.
 page_ok() {
@@ -22,7 +23,7 @@ C="${1:?commit}"; T=$(mktemp -d); cd "$T" || exit 1
 for f in $FILES; do curl -fsS -m 60 -o "$f" "https://raw.githubusercontent.com/antEx808/signal/$C/src/web/$f" || { echo "DOWNLOAD FAILED: $f. Nothing changed"; exit 1; }; done
 curl -fsS -m 60 -o sums "https://raw.githubusercontent.com/antEx808/signal/$C/deploy/web.sha256" && sha256sum -c --quiet sums || { echo "FILES DIFFER. Nothing changed"; exit 1; }
 python3 -m py_compile server.py || { echo "BAD CODE. Nothing changed"; exit 1; }
-if [ "$(sha256sum < "$W/server.py" | cut -c1-64)" != "$OLD_SHA" ] && ! cmp -s server.py "$W/server.py"; then echo "THE SERVER HAS ITS OWN VERSION. Nothing changed"; exit 1; fi
+if ! grep -q "$(sha256sum < "$W/server.py" | cut -c1-64)" <<<"$KNOWN" && ! cmp -s server.py "$W/server.py"; then echo "THE SERVER HAS ITS OWN VERSION. Nothing changed"; exit 1; fi
 [ -d "$OLD" ] || { mkdir -p "$OLD" && cp "$W"/*.py "$W"/icon.png "$OLD"/; } || exit 1
 cp $FILES "$W"/ && systemctl restart "$SVC"
 echo "waiting for the page, up to 90 s"

@@ -12,13 +12,13 @@ fix commit if you wish.
 ## In scope
 
 - The code in this repository.
-- The live services built from it: https://signalcheck.duckdns.org (web page and `/api/check`) and the Telegram bot @signal_check_sol_bot.
+- The live services built from it: https://scan.zone808.app (web page and `/api/check`) and the Telegram bot @signal_check_sol_bot.
 - Leaks of secrets (API keys, bot tokens) in this repository or its history.
 
 ## Out of scope
 
 - Pure volumetric denial of service, and rate-limit bypass that only lets you run more free checks.
-- Third-party services we depend on (Solana RPC providers, Telegram, DuckDNS, Let's Encrypt, GitHub).
+- Third-party services we depend on (Solana RPC providers, Telegram, Cloudflare DNS, Let's Encrypt, GitHub).
 - Findings that need a compromised device or account of the user.
 - Disagreements with a card's content: that is data quality, not security. Please open a normal issue.
 

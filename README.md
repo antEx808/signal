@@ -2,7 +2,7 @@
 
 Open tools for looking at pump.fun tokens on Solana through public on-chain data.
 
-**Live:** https://signalcheck.duckdns.org · Telegram: [@signal_check_sol_bot](https://t.me/signal_check_sol_bot)
+**Live:** https://scan.zone808.app · Telegram: [@signal_check_sol_bot](https://t.me/signal_check_sol_bot)
 
 > Information, not advice. One warning (serial creator) passed our registered test, hidden funding did not. Graduated does not mean profitable.
 
@@ -28,11 +28,11 @@ Wallet-selection logic (scoring and gates) is developed separately and is not pa
 
 ### Where it works
 
-- **Web:** https://signalcheck.duckdns.org
+- **Web:** https://scan.zone808.app
 - **Telegram, private chat:** send an address to [@signal_check_sol_bot](https://t.me/signal_check_sol_bot)
 - **Telegram groups:** add the bot, then `/check <address>` (the bot stays silent otherwise)
 - **Inline, any chat:** type `@signal_check_sol_bot <address>` and pick the card
-- **JSON API:** `GET https://signalcheck.duckdns.org/api/check?mint=<address>` → `{"mint", "facts", "card", "note"}`; one check per 10 s per client, CORS open
+- **JSON API:** `GET https://scan.zone808.app/api/check?mint=<address>` → `{"mint", "facts", "card", "note"}`; one check per 10 s per client, CORS open
 
 All of it comes from public Solana transactions. No wallet connection, no account, no request logs.
 
@@ -65,7 +65,7 @@ python -m src.cli bot             # Telegram bot, needs TELEGRAM_BOT_TOKEN too
 On the server the page runs as a systemd service bound to `127.0.0.1`, behind [Caddy](https://caddyserver.com/) for HTTPS:
 
 ```
-signalcheck.duckdns.org {
+scan.zone808.app {
 	encode gzip
 	reverse_proxy 127.0.0.1:8080
 }

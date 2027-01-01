@@ -15,7 +15,7 @@ TEXT = {
     "en": {
         "disclaimer": "Information, not advice. One warning (serial creator) passed our registered test, hidden funding did not. Graduated does not mean profitable.",
         "help": "Send a pump.fun token address — I'll show its creator's last 48 hours, its progress to graduation "
-                "and its early buyers.\n\nPrivacy: signalcheck.duckdns.org/privacy · Terms: signalcheck.duckdns.org/terms",
+                "and its early buyers.\n\nPrivacy: scan.zone808.app/privacy · Terms: scan.zone808.app/terms",
         "not_found": "Couldn't find this token's creation. Is it a pump.fun token created in the last ~2 days?",
         "created": "Created {m} ago.",
         "new": "👤 Creator: no other tokens in the last 48 h (first launch).",
@@ -45,7 +45,7 @@ TEXT = {
     "ru": {
         "disclaimer": "Это информация, а не совет. Один признак (серийный создатель) прошёл нашу проверку, скрытое финансирование не прошло. Выход на биржу не означает прибыль.",
         "help": "Пришлите адрес токена pump.fun — покажу историю его создателя за 48 часов, "
-                "прогресс до выхода на биржу и ранних покупателей.\n\nКонфиденциальность: signalcheck.duckdns.org/privacy · Условия: signalcheck.duckdns.org/terms",
+                "прогресс до выхода на биржу и ранних покупателей.\n\nКонфиденциальность: scan.zone808.app/privacy · Условия: scan.zone808.app/terms",
         "not_found": "Не нашёл создание этого токена. Это точно токен pump.fun, созданный за последние ~2 дня?",
         "created": "Создан {m} назад.",
         "new": "👤 Создатель: других токенов за 48 ч нет (первый запуск).",
@@ -297,7 +297,7 @@ class TelegramBot:
                     lines = card.split("\n")
                     results = [{"type": "article", "id": mint[:60], "title": "SIGNAL check · " + mint[:6] + "…pump",
                                 "description": " ".join(lines[1:3])[:200],
-                                "thumbnail_url": os.environ.get("SIGNAL_PUBLIC_URL", "https://signalcheck.duckdns.org") + "/icon.png",
+                                "thumbnail_url": os.environ.get("SIGNAL_PUBLIC_URL", "https://scan.zone808.app") + "/icon.png",
                                 "input_message_content": {"message_text": card, "link_preview_options": {"is_disabled": True}}}]
                 except Exception as e:
                     self.log(f"inline check failed {mint[:8]}: {type(e).__name__}")

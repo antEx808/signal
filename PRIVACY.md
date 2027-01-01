@@ -2,9 +2,9 @@
 
 **Short version: SIGNAL has no accounts, no cookies, no analytics and no request logs. We do not store who you are or what you checked.**
 
-Last updated: 2026-12-14
+Last updated: 2026-12-31
 
-## Website and API (signalcheck.duckdns.org)
+## Website and API (scan.zone808.app)
 
 - **What we receive:** the token address you submit and, like any website, your IP address.
 - **IP address:** kept **in server memory only, for 10 seconds**, to enforce the limit of one check per 10 seconds. It is never written to disk and is deleted from memory once those 10 seconds pass.
@@ -27,7 +27,7 @@ SIGNAL reads **public** Solana blockchain data (transactions, wallet addresses, 
 
 ## Hosting
 
-The service runs on a rented server in the United States, operated by an individual developer. HTTPS certificates come from Let's Encrypt; the domain is provided by DuckDNS.
+The service runs on a rented server in the United States, operated by an individual developer. HTTPS certificates come from Let's Encrypt; DNS for the domain is run by Cloudflare, page traffic does not go through it.
 
 ## Contact
 

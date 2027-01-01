@@ -57,7 +57,7 @@ PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="description" content="Free pump.fun token check from public Solana data: creator history, funding chain, path to graduation, early buyers.">
 <meta property="og:title" content="SIGNAL check — pump.fun token facts"><meta property="og:type" content="website">
 <meta property="og:description" content="Creator history, funding chain, path to graduation and early buyers, from public Solana data. Not advice.">
-<meta property="og:image" content="https://signalcheck.duckdns.org/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://scan.zone808.app/og.jpg"><meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04091a"><style>{style}</style></head><body>{top}<div class="shell">{menu}<main>
 <div class="hero"><div><p class="k">pump.fun · Solana</p><h1>SIGNAL <i>check</i></h1><p class="sub">{sub}</p></div><img src="/emblem.webp" alt="" width="150" height="182"></div>
 <form method="get" action="/"><input name="mint" placeholder="{ph}" aria-label="{ph}" value="{mint}" autocomplete="off" spellcheck="false">
