@@ -4,7 +4,7 @@
 set -u
 DIR="${APP_DIR:-/root/annwn}"; SVC="${WEB_SERVICE:-annwn-web}"; W="$DIR/src/web"; OLD="$DIR/../web.before-dark"
 # server.py versions this script may replace
-KNOWN="506a3b24160cf45fda48ad678827b84f14aa9b7c79d3bb31a2bfbeb3fddc5415 3da66c25b4c34102bf7451db78aa2cc121776bfd39b0e805091081cad2dc9a7d 1fa29bac5986e444cd8f2b6fcac2b4975f42c332e6242510fc8196e7e31af035"
+KNOWN="506a3b24160cf45fda48ad678827b84f14aa9b7c79d3bb31a2bfbeb3fddc5415 3da66c25b4c34102bf7451db78aa2cc121776bfd39b0e805091081cad2dc9a7d 1fa29bac5986e444cd8f2b6fcac2b4975f42c332e6242510fc8196e7e31af035 fe0cfdb741048a4449035ebcab48366baa95691d978ab2e6222250905c63fbcc"
 FILES="server.py icon.png bg.jpg og.jpg emblem.webp sg.woff2 jbm.woff2 FONTS-LICENSE.txt"
 # Right after a start the main page waits for the first read of the chain, so the check asks a page that needs no data, for up to 90 s.
 page_ok() {

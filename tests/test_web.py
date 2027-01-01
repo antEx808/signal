@@ -54,9 +54,9 @@ def test_real_http_server():
 
 
 def test_how_it_works_section():
-    from src.web.server import render
-    en = render("", "", "en"); ru = render("", "", "ru")
-    assert "<details>" in en and "How it works" in en and "no request logs" in en
+    from src.web.server import section_page
+    en = section_page("/how"); ru = section_page("/how", "lang=ru")
+    assert "class=on" in en and "How it works" in en and "no request logs" in en
     assert "Как это работает" in ru
 
 
@@ -69,7 +69,8 @@ def test_policy_pages_render():
 
 
 def test_tested_numbers_and_static_files():
-    from src.web.server import STATIC, render
-    en = render("", "", "en")
-    assert "0.53%" in en and "2.88%" in en and "RESULTS_flags_2026-12.md" in en and "failed the test" in en and "prefers-color-scheme" not in en
+    from src.web.server import STATIC, render, section_page
+    en = section_page("/test"); home = render("", "", "en")
+    assert 'href="/test"' in home and 'href="/how"' in home and "0.53%" not in home and "#test" not in home   # every menu item is its own page
+    assert "4.72%" in en and "0.53%" in en and "2.88%" in en and "RESULTS_flags_2026-12.md" in en and "Hidden funding: Failed" in en and "prefers-color-scheme" not in en
     assert all(data for data, _ in STATIC.values())

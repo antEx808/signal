@@ -31,8 +31,9 @@ pre{white-space:pre-wrap;word-break:break-word;padding:18px;margin:16px 0 0;font
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.two div{padding:15px 17px;border-radius:12px;border:1px solid rgba(56,189,248,.5);background:rgba(3,7,22,.72);font-size:14px;color:#d3e2f6}
 .two b{display:block;font:700 36px/1.1 SG,system-ui,sans-serif;color:#67e8f9;margin-bottom:5px}.two .y{border-color:rgba(251,191,36,.5)}.two .y b{color:#fcd34d}.box p{margin:8px 0}
 details{margin-top:16px;padding:15px 18px}summary{cursor:pointer;font-weight:600}details ul{padding-left:18px;margin:10px 0 0}li{margin:7px 0}
+.four{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:16px}.four .box{margin:0;padding:15px 16px;font-size:14px;line-height:1.45;color:#d3e2f6}.four b{display:block;color:#fff;font:700 16px/1.3 SG,system-ui,sans-serif;margin-bottom:5px}.more{display:block;margin-top:16px;padding:14px 18px;border:1px solid var(--bd);border-radius:12px;background:var(--panel);text-decoration:none;font-weight:600}.sec h1{font-size:32px;margin-bottom:12px}.sec .box ul{margin:0;padding-left:18px}
 .doc h1{font-size:30px}.doc h2{margin-top:30px}blockquote{margin:16px 0;padding:12px 16px;border:1px solid var(--bd);border-left:4px solid var(--acc);border-radius:12px;background:var(--panel)}
-@media (max-width:820px){.shell{display:block}.side{position:static;width:auto;height:auto;flex-direction:row;overflow-x:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--bd);scrollbar-width:none}.side a{white-space:nowrap;padding:7px 11px;font-size:14px}.side svg,.side .sp,.fact{display:none}main{padding:22px 16px 46px}}
+@media (max-width:820px){.four{grid-template-columns:1fr 1fr}.shell{display:block}.side{position:static;width:auto;height:auto;flex-direction:row;overflow-x:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--bd);scrollbar-width:none}.side a{white-space:nowrap;padding:7px 11px;font-size:14px}.side svg,.side .sp,.fact{display:none}main{padding:22px 16px 46px}}
 @media (max-width:560px){h1{font-size:33px}form{flex-direction:column}input{flex:none;width:100%}button{width:100%}.two b{font-size:28px}.hero{gap:14px}.hero img{width:84px}.top small{display:none}}"""
 
 _I = lambda d: f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
@@ -41,10 +42,10 @@ MENU = {"en": ("Check a token", "The test", "How it works", "Telegram bot", "Ope
 
 
 def menu_html(lang="en", on="check"):
-    m = [html.escape(x) for x in MENU[lang]]; home = "/?lang=ru" if lang == "ru" else "/"
+    m = [html.escape(x) for x in MENU[lang]]; q = "?lang=ru" if lang == "ru" else ""; home = "/" + q
     row = lambda key, href, icon, text: f'<a href="{href}"{" class=on" if key == on else ""}>{_I(icon)}{text}</a>'
     return ('<nav class="side" aria-label="Sections">' + row("check", home, '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', m[0])
-            + row("test", home + "#test", '<path d="M4 19V5M4 19h16M8 15v-4M13 15V7M18 15v-2"/>', m[1]) + row("how", home + "#how", '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', m[2])
+            + row("test", "/test" + q, '<path d="M4 19V5M4 19h16M8 15v-4M13 15V7M18 15v-2"/>', m[1]) + row("how", "/how" + q, '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', m[2])
             + row("bot", "https://t.me/signal_check_sol_bot", '<path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/>', m[3]) + row("src", "https://github.com/antEx808/signal", '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>', m[4])
             + row("/privacy", "/privacy", '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>', m[5]) + row("/terms", "/terms", '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>', m[6])
             + f'<span class="sp"></span><div class="fact"><b>{m[7]}</b>{m[8]}</div></nav>')
@@ -58,28 +59,45 @@ PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta property="og:title" content="SIGNAL check — pump.fun token facts"><meta property="og:type" content="website">
 <meta property="og:description" content="Creator history, funding chain, path to graduation and early buyers, from public Solana data. Not advice.">
 <meta property="og:image" content="https://scan.zone808.app/og.jpg"><meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#04091a"><style>{style}</style></head><body>{top}<div class="shell">{menu}<main>
-<div class="hero"><div><p class="k">pump.fun · Solana</p><h1>SIGNAL <i>check</i></h1><p class="sub">{sub}</p></div><img src="/emblem.webp" alt="" width="150" height="182"></div>
-<form method="get" action="/"><input name="mint" placeholder="{ph}" aria-label="{ph}" value="{mint}" autocomplete="off" spellcheck="false">
-<input type="hidden" name="lang" value="{lang}"><button type="submit">{btn}</button></form>{card}
-{test}
-{how}
+<meta name="theme-color" content="#04091a"><style>{style}</style></head><body>{top}<div class="shell">{menu}<main{cls}>
+{main}
 <p class="note">{disclaimer}</p>
 <p class="note"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/antEx808/signal">Open source</a> · <a href="https://t.me/signal_check_sol_bot">Telegram bot</a> · <a href="https://x.com/KenigWhales">X</a></p></main></div></body></html>"""
+
+HOME = """<div class="hero"><div><p class="k">pump.fun · Solana</p><h1>SIGNAL <i>check</i></h1><p class="sub">{sub}</p></div><img src="/emblem.webp" alt="" width="150" height="182"></div>
+<form method="get" action="/"><input name="mint" placeholder="{ph}" aria-label="{ph}" value="{mint}" autocomplete="off" spellcheck="false">
+<input type="hidden" name="lang" value="{lang}"><button type="submit">{btn}</button></form>{card}
+{four}
+<a class="more" href="/test{q}">{more} →</a>"""
 
 # the registered test, 15-28 December 2026; the numbers are in research/RESULTS_flags_2026-12.md and are not computed here
 REPORT = "https://github.com/antEx808/signal/blob/main/research/RESULTS_flags_2026-12.md"
 TEST = {"en": ("We tested our own warnings", "of launches by serial creators left the pump.fun curve within 48 hours", "of all the other launches",
                "520,695 launches, 15–28 December 2026, addresses ending in “pump”. The rules were published before the test. Serial creator: 3 or more other launches by the same wallet in the 48 hours before, none of which had left the curve. It was wrong for 15.8% of the tokens that did leave.",
-               "Our second warning, hidden funding, failed the test. We published that too.", "Read the results"),
+               "Read the results"),
         "ru": ("Мы проверили собственные предупреждения", "запусков серийных создателей вышли с кривой pump.fun за 48 часов", "всех остальных запусков",
                "520 695 запусков, 15–28 декабря 2026, адреса на «pump». Правила опубликованы до теста. Серийный создатель: 3 и больше других запусков того же кошелька за 48 часов до этого, и ни один не вышел с кривой. Признак ошибся для 15.8% токенов, которые вышли.",
-               "Второе предупреждение, скрытое финансирование, тест не прошло. Это мы тоже опубликовали.", "Читать итоги")}
+               "Читать итоги")}
+
+
+TEST2 = {"en": ("Serial creator", "Passed", "Hidden funding", "Failed", "of new-wallet launches with this fact left the curve within 48 hours", "of new-wallet launches without it",
+                "28,216 sampled launches by wallets with at most 2 other launches in the 48 hours before. The warning pointed the wrong way, so it lost that role: the card now shows it as a plain fact."),
+         "ru": ("Серийный создатель", "Прошло", "Скрытое финансирование", "Не прошло", "запусков с новых кошельков с этим фактом вышли с кривой за 48 часов", "запусков с новых кошельков без него",
+                "28 216 запусков в выборке, кошельки с не более чем 2 другими запусками за 48 часов до этого. Предупреждение показывало не в ту сторону, поэтому перестало быть предупреждением: в карточке это просто факт.")}
 
 
 def test_html(lang="en"):
-    h, a, b, t, f, r = (html.escape(x) for x in TEST[lang])
-    return f'<section class="box" id="test"><h2>{h}</h2><div class="two"><div class="y"><b>0.53%</b>{a}</div><div><b>2.88%</b>{b}</div></div><p class="note">{t}</p><p>{f} <a href="{REPORT}">{r} →</a></p></section>'
+    h, a, b, t, r = (html.escape(x) for x in TEST[lang]); s1, ok, s2, no, a2, b2, t2 = (html.escape(x) for x in TEST2[lang])
+    return (f'<p class="k">15–28.12.2026</p><h1>{h}</h1><section class="box"><h2>{s1}: {ok}</h2><div class="two"><div class="y"><b>0.53%</b>{a}</div><div><b>2.88%</b>{b}</div></div><p class="note">{t}</p></section>'
+            f'<section class="box"><h2>{s2}: {no}</h2><div class="two"><div class="y"><b>4.72%</b>{a2}</div><div><b>3.13%</b>{b2}</div></div><p class="note">{t2}</p></section><a class="more" href="{REPORT}">{r} →</a>')
+
+
+FOUR = {"en": (("Creator", "Other tokens of the same wallet in the last 48 hours"), ("Graduation", "Whether the token has left the pump.fun curve"), ("Curve", "SOL in the curve and how close it is to graduation"), ("Early buyers", "The first 10 minutes, the very first second, the creator's own buy")),
+        "ru": (("Создатель", "Другие токены того же кошелька за 48 часов"), ("Выход на биржу", "Вышел ли токен с кривой pump.fun"), ("Кривая", "Сколько SOL в кривой и сколько осталось до выхода"), ("Ранние покупатели", "Первые 10 минут, первая секунда, покупка самого создателя"))}
+
+
+def four_html(lang="en"):
+    return '<div class="four">' + "".join(f'<div class="box"><b>{html.escape(a)}</b>{html.escape(b)}</div>' for a, b in FOUR[lang]) + "</div>"
 
 
 class Limits:
@@ -124,8 +142,8 @@ UI = {"en": {"sub": "pump.fun token check: creator history, path to graduation, 
 
 HOW = {"en": ("How it works", [
     "Paste a pump.fun token address. SIGNAL reads public Solana transactions for the token and its creator. No wallet connection, no sign-in.",
-    "👤 Creator: how many other tokens the same wallet launched in the last 48 hours, and how many of them graduated. Wallets that launch many tokens that never graduate are a common pattern.",
-    "🎓 / ⚡ Graduation: whether the token already filled its bonding curve and moved to a DEX. ⚡ means the whole curve was bought within seconds of creation, usually by the creator or linked wallets.",
+    "👤 Creator: how many other tokens the same wallet launched in the last 48 hours, and how many of them graduated.",
+    "🎓 / ⚡ Graduation: whether the token already filled its bonding curve and moved to a DEX. ⚡ means the whole curve was bought within seconds of creation.",
     "📈 Curve: how much SOL is in the bonding curve and how close the token is to graduation.",
     "🛒 Early buyers: buyers in the first 10 minutes, the creator's own buy at launch, and wallets that bought in the very first second (snipers or bundles). 📤 shows that the creator already sold.",
     "Scope: tokens created in the last ~2 days. Data comes from a public Solana RPC and can lag by a minute.",
@@ -133,8 +151,8 @@ HOW = {"en": ("How it works", [
     "What it doesn't do: no buy or sell advice, no price predictions, no trading. Cards show facts about the past, not forecasts. No account and no request logs."]),
        "ru": ("Как это работает", [
     "Вставьте адрес токена pump.fun. SIGNAL читает публичные транзакции Solana по токену и его создателю. Без подключения кошелька и регистрации.",
-    "👤 Создатель: сколько ещё токенов этот кошелёк выпустил за последние 48 часов и сколько из них вышли на биржу. Кошельки, которые выпускают много токенов без выхода на биржу, — частый паттерн.",
-    "🎓 / ⚡ Выход на биржу: заполнена ли уже кривая и переехал ли токен на DEX. ⚡ — вся кривая выкуплена за секунды после создания, обычно создателем или связанными кошельками.",
+    "👤 Создатель: сколько ещё токенов этот кошелёк выпустил за последние 48 часов и сколько из них вышли на биржу.",
+    "🎓 / ⚡ Выход на биржу: заполнена ли уже кривая и переехал ли токен на DEX. ⚡ — вся кривая выкуплена за секунды после создания.",
     "📈 Кривая: сколько SOL в кривой и сколько осталось до выхода на биржу.",
     "🛒 Ранние покупатели: покупатели за первые 10 минут, покупка создателя при запуске и кошельки, купившие в первую же секунду (снайперы или бандлы). 📤 — создатель уже продал.",
     "Охват: токены, созданные за последние ~2 дня. Данные из публичного RPC Solana, задержка до минуты.",
@@ -145,7 +163,7 @@ HOW = {"en": ("How it works", [
 def how_html(lang="en"):
     title, items = HOW[lang]
     lis = "".join(f"<li>{html.escape(x)}</li>" for x in items)
-    return f"<div id=\"how\"></div><details><summary>{html.escape(title)}</summary><ul>{lis}</ul></details>"
+    return f'<h1>{html.escape(title)}</h1><section class="box"><ul>{lis}</ul></section>'
 
 
 DOC_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -193,11 +211,24 @@ def doc_page(path):
     return DOC_PAGE.format(style=STYLE, top=TOP, menu=menu_html("en", path), title=html.escape(title), body=md_to_html(md))
 
 
+def page(main, lang, on, cls=""):
+    return PAGE.format(style=STYLE, top=TOP, menu=menu_html(lang, on), main=main, cls=cls, disclaimer=html.escape(TEXT[lang]["disclaimer"]), lang=lang)
+
+
 def render(mint_text, card_text, lang="en"):
     u = UI[lang]
     card = f"<pre>{html.escape(card_text)}</pre>" if card_text else ""
-    return PAGE.format(style=STYLE, top=TOP, menu=menu_html(lang), test=test_html(lang), mint=html.escape(mint_text or ""), card=card, how=how_html(lang), disclaimer=html.escape(TEXT[lang]["disclaimer"]),
-                       lang=lang, sub=html.escape(u["sub"]), ph=html.escape(u["ph"]), btn=html.escape(u["btn"]))
+    return page(HOME.format(mint=html.escape(mint_text or ""), card=card, four=four_html(lang), more=html.escape(TEST[lang][0]), q="?lang=ru" if lang == "ru" else "",
+                            lang=lang, sub=html.escape(u["sub"]), ph=html.escape(u["ph"]), btn=html.escape(u["btn"])), lang, "check")
+
+
+SECTIONS = {"/test": ("test", test_html), "/how": ("how", how_html)}
+
+
+def section_page(path, query=""):
+    lang = "ru" if (parse_qs(query).get("lang") or ["en"])[0] == "ru" else "en"
+    on, body = SECTIONS[path]
+    return page(body(lang), lang, on, ' class="sec"')
 
 
 def answer(query, ip, checker, limits, log=print):
@@ -285,8 +316,8 @@ def serve(checker, port=8080, log=print, grads_every=600):
                 self.send_header("Cache-Control", "public, max-age=86400")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers(); self.wfile.write(data); return
-            if u.path in _DOCS:
-                page = doc_page(u.path)
+            if u.path in _DOCS or u.path in SECTIONS:
+                page = doc_page(u.path) if u.path in _DOCS else section_page(u.path, u.query)
                 data = (page or "Not found").encode("utf-8")
                 self.send_response(200 if page else 404)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
