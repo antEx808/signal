@@ -4,7 +4,7 @@ Open tools for looking at pump.fun tokens on Solana through public on-chain data
 
 **Live:** https://signalcheck.duckdns.org · Telegram: [@signal_check_sol_bot](https://t.me/signal_check_sol_bot)
 
-> Information, not advice. SIGNAL's methods are still being tested; nothing here is a proven signal.
+> Information, not advice. One warning (serial creator) passed our registered test, hidden funding did not. Graduated does not mean profitable.
 
 ## What's in this repository
 
@@ -47,7 +47,7 @@ All of it comes from public Solana transactions. No wallet connection, no accoun
 
 Every study is pre-registered: hypothesis, metric and pass/fail rule are written down before the data is pulled.
 
-- **Creator reputation (Dec 2026, 1-day sample):** tokens from creators whose earlier tokens graduated did graduate more often (lift ≈1.7), but the pre-registered bar was not met → **FAIL**. Creators with many recent tokens and no graduations graduated ~0.9% of the time vs ~2.6% on average. A replication on the own archive is pending.
+- **Creator reputation (Dec 2026, 1-day sample):** tokens from creators whose earlier tokens graduated did graduate more often (lift ≈1.7), but the pre-registered bar was not met → **FAIL**. Creators with many recent tokens and no graduations graduated ~0.9% of the time vs ~2.6% on average. Re-tested on our own archive with rules registered first (15–28 Dec 2026, launches with "…pump" addresses): 0.53% of flagged tokens graduated within 48 h vs 2.88% of the rest → **PASS**.
 
 Negative results are published as they are.
 

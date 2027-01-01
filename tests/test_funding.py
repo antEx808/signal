@@ -98,7 +98,7 @@ def test_two_single_use_hops_and_hidden_origin(tmp_path):
     assert ff["chain"] == 2 and ff["chain_age_min"] == 40 and ff["origin"] == "hidden"
     assert ff["cond_chain"] and ff["cond_hidden"] and not ff["cond_serial"] and ff["flag_b"]
     card = render_card({"mint": "X" * 40 + "pump", "age_min": 3, **ff}, "en", False)
-    assert "⚠️ 🔗 Creator's SOL came through 2 single-use wallets created 40 min before launch, and no SOL visibly came into the first of them" in card
+    assert "🔗 Creator's SOL came through 2 single-use wallets created 40 min before launch, and no SOL visibly came into the first of them" in card
 
 
 def test_hidden_at_creator_itself(tmp_path):
@@ -107,7 +107,7 @@ def test_hidden_at_creator_itself(tmp_path):
     h = Chain([other("C", T - 300)])
     ff = funder_facts(h, idx, "C", T)
     assert ff["chain"] == 0 and ff["cond_hidden"] and ff["flag_b"]
-    assert "⚠️ 🔗 No SOL visibly came into the creator's wallet before launch" in render_card({"mint": "X" * 40 + "pump", "age_min": 1, **ff}, "en", False)
+    assert "🔗 No SOL visibly came into the creator's wallet before launch" in render_card({"mint": "X" * 40 + "pump", "age_min": 1, **ff}, "en", False)
 
 
 def test_serial_source_counts_only_before_T(tmp_path):
@@ -160,3 +160,14 @@ def test_max_three_hops(tmp_path):
     txs = [other("H4", T - 900), tx("H4", "H3", T - 800), tx("H3", "H2", T - 700), tx("H2", "H1", T - 600), tx("H1", "C", T - 500)]
     ff = funder_facts(Chain(txs), idx, "C", T)
     assert ff["chain"] == 3 and ff["origin"] == "hub" and ff["flag_b"]      # stops at 3; H4 is the source
+
+
+def test_failed_flag_has_no_warning_mark():
+    """Registered promise: a flag that fails stays a plain fact. Flag B failed (December 2026), Flag A passed."""
+    from src.bot.telegram_bot import TEXT, funding_line, creator_line
+    for lang in ("en", "ru"):
+        for o in ("hidden", "hub", "busy"):
+            for n in (0, 2):
+                line = funding_line({"flag_b": True, "chain": n, "origin": o, "sib_creators": 3, "sib_tokens": 9, "chain_age_min": 5}, lang)
+                assert "⚠" not in line and "hidden" not in line and "скрыт" not in line and "{" not in line
+        assert "⚠" in creator_line("serial_fail", 7, 0, False, lang)

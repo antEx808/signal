@@ -13,14 +13,14 @@ MINT_RE = re.compile(r"\b[1-9A-HJ-NP-Za-km-z]{32,44}\b")
 CREATE_ENDINGS = ("Instruction: Create", "Instruction: CreateV2")
 TEXT = {
     "en": {
-        "disclaimer": "Information, not advice. SIGNAL's methods are still being tested; nothing here is a proven signal.",
+        "disclaimer": "Information, not advice. One warning (serial creator) passed our registered test, hidden funding did not. Graduated does not mean profitable.",
         "help": "Send a pump.fun token address — I'll show its creator's last 48 hours, its progress to graduation "
                 "and its early buyers.\n\nPrivacy: signalcheck.duckdns.org/privacy · Terms: signalcheck.duckdns.org/terms",
         "not_found": "Couldn't find this token's creation. Is it a pump.fun token created in the last ~2 days?",
         "created": "Created {m} ago.",
         "new": "👤 Creator: no other tokens in the last 48 h (first launch).",
-        "serial_fail": "⚠️ Creator: {pre}{n} other tokens in 48 h, none graduated.\n   Tokens from such creators "
-                       "graduate ~0.9% of the time vs ~2.6% on average (1-day observation, being re-tested).",
+        "serial_fail": "⚠️ Creator: {pre}{n} other tokens in 48 h, none graduated.\n   In our test 0.53% of such "
+                       "tokens graduated within 48 h, 2.88% of the rest (Dec 15–28, 2026, …pump addresses).",
         "proven": "👤 Creator: {pre}{n} other tokens in 48 h, {g} graduated.",
         "proven_instant": "   {i} of those {g} graduated within a minute of creation — looks like serial self-buyouts.",
         "other": "👤 Creator: {pre}{n} other tokens in 48 h, none graduated.",
@@ -35,22 +35,22 @@ TEXT = {
         "snipers": ", {k} wallet{s} bought in the first second (snipers/bundle)",
         "sold": "📤 Creator already sold in the first 10 min ({x} SOL out).",
         "fund_busy": "🔗 Creator's wallet was funded from a high-volume wallet (exchange or service), so no link is drawn.",
-        "fund_hidden0": "🔗 No SOL visibly came into the creator's wallet before launch: its funding source is hidden.",
-        "fund_sib": "{w}🔗 The wallet that funded this creator also funded {c} other creator{cs}: {t} token{ts}, {g} graduated.",
-        "fund_chain": "{w}🔗 Creator's SOL came through {n} single-use wallet{ns} created {a} before launch{tail}",
-        "tail_hidden": ", and no SOL visibly came into the first of them: the original source is hidden.",
+        "fund_hidden0": "🔗 No SOL visibly came into the creator's wallet before launch: we could not see where its money came from.",
+        "fund_sib": "🔗 The wallet that funded this creator also funded {c} other creator{cs}: {t} token{ts}, {g} graduated.",
+        "fund_chain": "🔗 Creator's SOL came through {n} single-use wallet{ns} created {a} before launch{tail}",
+        "tail_hidden": ", and no SOL visibly came into the first of them: we could not see the original source.",
         "tail_hub": "; the source also funded {c} other creator{cs}: {t} token{ts}, {g} graduated.",
         "tail_busy": "; the source is an exchange or service.",
     },
     "ru": {
-        "disclaimer": "Это информация, а не совет. Метод SIGNAL проверяется, гипотезы не подтверждены.",
+        "disclaimer": "Это информация, а не совет. Один признак (серийный создатель) прошёл нашу проверку, скрытое финансирование не прошло. Выход на биржу не означает прибыль.",
         "help": "Пришлите адрес токена pump.fun — покажу историю его создателя за 48 часов, "
                 "прогресс до выхода на биржу и ранних покупателей.\n\nКонфиденциальность: signalcheck.duckdns.org/privacy · Условия: signalcheck.duckdns.org/terms",
         "not_found": "Не нашёл создание этого токена. Это точно токен pump.fun, созданный за последние ~2 дня?",
         "created": "Создан {m} назад.",
         "new": "👤 Создатель: других токенов за 48 ч нет (первый запуск).",
-        "serial_fail": "⚠️ Создатель: за 48 ч ещё {pre}{nt}, ни один не вышел на биржу.\n   У таких создателей до биржи "
-                       "доходит ~0,9% токенов против ~2,6% в среднем (наблюдение за 1 день, перепроверяется).",
+        "serial_fail": "⚠️ Создатель: за 48 ч ещё {pre}{nt}, ни один не вышел на биржу.\n   В нашей проверке за 48 ч вышли "
+                       "0,53% таких токенов и 2,88% остальных (15–28.12.2026, адреса …pump).",
         "proven": "👤 Создатель: за 48 ч ещё {pre}{nt}, на биржу вышли {g}.",
         "proven_instant": "   Из них {i} вышли на биржу в первую минуту — похоже на серийные выкупы собственных токенов.",
         "other": "👤 Создатель: за 48 ч ещё {pre}{nt}, на биржу не выходил ни один.",
@@ -65,10 +65,10 @@ TEXT = {
         "snipers": ", {kb} в первую секунду (снайперы/бандл)",
         "sold": "📤 Создатель уже продал в первые 10 мин (получил {x} SOL).",
         "fund_busy": "🔗 Кошелёк создателя пополнен с биржи или сервиса (очень много получателей), связи не определяем.",
-        "fund_hidden0": "🔗 До запуска на кошелёк создателя SOL видимым образом не поступал: источник денег скрыт.",
-        "fund_sib": "{w}🔗 Кошелёк, пополнивший создателя, пополнил ещё {cc}: {tt}, на биржу вышли {g}.",
-        "fund_chain": "{w}🔗 SOL пришли к создателю через {nn}, созданных за {a} до запуска{tail}",
-        "tail_hidden": ", а в первый из них SOL видимым образом не поступал: исходный источник скрыт.",
+        "fund_hidden0": "🔗 До запуска на кошелёк создателя SOL видимым образом не поступал: откуда деньги, мы не увидели.",
+        "fund_sib": "🔗 Кошелёк, пополнивший создателя, пополнил ещё {cc}: {tt}, на биржу вышли {g}.",
+        "fund_chain": "🔗 SOL пришли к создателю через {nn}, созданных за {a} до запуска{tail}",
+        "tail_hidden": ", а в первый из них SOL видимым образом не поступал: исходный источник мы не увидели.",
         "tail_hub": "; источник пополнил ещё {cc}: {tt}, на биржу вышли {g}.",
         "tail_busy": "; источник — биржа или сервис.",
     },
@@ -150,9 +150,9 @@ def ago(minutes, lang="en"):
 
 
 def funding_line(f, lang="en"):
-    """One card line for funding.funder_facts output; ⚠️ exactly when Flag B (registered rules) is on."""
+    """One card line for funding.funder_facts output; a plain fact without a warning mark: Flag B did not pass the
+    registered test (flagged tokens graduated more often, 4.72% vs 3.13%), as promised in the pre-registration."""
     T = TEXT.get(lang, TEXT["en"])
-    w = "⚠️ " if f.get("flag_b") else ""
     c, t, g = f.get("sib_creators", 0), f.get("sib_tokens", 0), f.get("sib_grad", 0)
     sib = dict(c=c, cs="" if c == 1 else "s", t=t, ts="" if t == 1 else "s", g=g,
                cc=plural(c, "создателя", "создателей", "создателей"), tt=plural(t, "токен", "токена", "токенов"))
@@ -160,11 +160,11 @@ def funding_line(f, lang="en"):
     if n:
         tail = (T["tail_hidden"] if o == "hidden" else T["tail_busy"] if o == "busy"
                 else T["tail_hub"].format(**sib) if c else ".")
-        return T["fund_chain"].format(w=w, n=n, ns="" if n == 1 else "s", a=ago(max(1, f.get("chain_age_min") or 0), lang),
+        return T["fund_chain"].format(n=n, ns="" if n == 1 else "s", a=ago(max(1, f.get("chain_age_min") or 0), lang),
                                       tail=tail, nn=plural(n, "одноразовый кошелёк", "одноразовых кошелька", "одноразовых кошельков"))
-    if o == "hidden": return w + T["fund_hidden0"]
+    if o == "hidden": return T["fund_hidden0"]
     if f.get("funder_busy"): return T["fund_busy"]
-    return T["fund_sib"].format(w=w, **sib)
+    return T["fund_sib"].format(**sib)
 
 
 def render_card(f, lang="en", disclaimer=True):
