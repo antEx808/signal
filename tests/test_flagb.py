@@ -250,3 +250,30 @@ def test_report_flag_b_exclusions_in_order_and_a_or_b(tmp_path):
     assert outage_hours(hrs, []) == {base + 3600 * k for k in range(6)}
     assert outage_hours(hrs[:5], []) == set()
     assert outage_hours([], [], base, base + 6 * 3600) == {base + 3600 * k for k in range(6)}
+
+
+def test_index_prunes_old_entries_and_matches_fresh_load(tmp_path):
+    day = 86400
+    rows = [{"mint": f"old{i}pump", "creator": "O", "ts": H0 + i} for i in range(5)]
+    rows += [{"mint": "newpump", "creator": "N", "ts": H0 + 9 * day}]
+    write(tmp_path, "creations", rows)
+    write(tmp_path, "graduations", [{"mint": "old0pump", "ts": H0 + 10}, {"mint": "newpump", "ts": H0 + 9 * day + 5}])
+    now = {"t": H0 + 100}
+    idx = CreatorIndex(tmp_path, days=7, clock=lambda: now["t"]).refresh()
+    assert len(idx.tokens_of("O")) == 5 and idx.graduated("old0pump")
+    now["t"] = H0 + 9 * day + 60                 # 9 days later the old launches leave the window
+    idx.refresh()
+    assert idx.tokens_of("O") == {} and "O" not in idx.by_creator and not idx.graduated("old0pump")
+    assert idx.tokens_of("N") == {"newpump": H0 + 9 * day} and idx.graduated("newpump")
+    fresh = CreatorIndex(tmp_path, days=7, clock=lambda: now["t"]).refresh()
+    assert fresh.by_creator == idx.by_creator and fresh.grads == idx.grads   # restart == long run
+
+
+def test_index_guards(tmp_path):
+    import pytest
+    with pytest.raises(ValueError):
+        CreatorIndex(tmp_path, days=2)
+    write(tmp_path, "creations", [{"mint": "apump", "creator": "A", "ts": H0}])
+    idx = CreatorIndex(tmp_path, clock=lambda: H0).refresh()
+    got = idx.tokens_of("A"); got["bpump"] = 1
+    assert idx.tokens_of("A") == {"apump": H0}          # callers get a copy
