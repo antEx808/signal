@@ -9,33 +9,77 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 from src.bot.telegram_bot import TEXT, find_mint, render_card
 
+STYLE = """@font-face{font-family:SG;src:url(/sg.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:JM;src:url(/jbm.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--bg:#04091a;--panel:rgba(8,18,42,.82);--fg:#f3f4f6;--mut:#aebcd3;--acc:#38bdf8;--bd:rgba(56,189,248,.26);--ck:rgba(165,243,252,.8)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:74px}body{margin:0;min-height:100vh;color:var(--fg);background:var(--bg);font:15.5px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(4,9,26,.35),rgba(4,9,26,.8)),url(/bg.jpg) center/cover}a{color:#7dd3fc}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;height:58px;padding:0 18px;background:rgba(4,9,26,.9);border-bottom:1px solid var(--bd)}
+.logo{display:flex;align-items:center;gap:7px;color:#fff;text-decoration:none;font:700 21px/1 SG,system-ui,sans-serif}.logo img{width:31px;height:37px}.logo i{font-style:normal;color:var(--acc)}.top small{margin-left:auto;font:500 12px JM,ui-monospace,monospace;color:#9bdcf9}
+.shell{display:flex}.side{position:sticky;top:58px;width:218px;height:calc(100vh - 58px);flex-shrink:0;padding:16px 12px;border-right:1px solid var(--bd);background:rgba(4,9,26,.72);display:flex;flex-direction:column;gap:5px}
+.side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid transparent;color:var(--mut);text-decoration:none;font-weight:500}.side a:hover{color:#fff;background:rgba(56,189,248,.1)}
+.side a.on{color:#fff;font-weight:600;border-color:rgba(56,189,248,.6);background:linear-gradient(90deg,rgba(56,189,248,.32),rgba(37,99,235,.14));box-shadow:0 0 18px rgba(56,189,248,.22)}.side svg{width:17px;height:17px;flex-shrink:0}.side .sp{flex:1}
+.fact{font-size:12.5px;line-height:1.45;color:var(--mut);padding:12px;border:1px solid var(--bd);border-radius:12px;background:rgba(56,189,248,.07)}.fact b{display:block;color:#fff}
+main{flex:1;min-width:0;max-width:980px;padding:26px 24px 50px;overflow-wrap:anywhere}
+h1{font:700 40px/1.08 SG,system-ui,sans-serif;margin:0 0 10px;letter-spacing:-.01em}h1 i{font-style:normal;color:var(--acc);text-shadow:0 0 26px rgba(56,189,248,.6)}h2{font:700 20px/1.25 SG,system-ui,sans-serif;margin:0 0 6px}
+.k{font:500 12px JM,ui-monospace,monospace;letter-spacing:.09em;color:#7dd3fc;margin:0 0 12px;text-transform:uppercase}p.sub{color:#d3e2f6;margin:0;font-size:17px}.note{color:var(--mut);font-size:13.5px;margin-top:20px}
+.hero{display:flex;align-items:center;gap:28px}.hero>div{flex:1;min-width:0}.hero img{width:150px;height:auto;filter:drop-shadow(0 0 26px rgba(56,189,248,.5))}
+.box,pre,details{position:relative;background-color:var(--panel);border:1px solid var(--bd);border-radius:14px;background-repeat:no-repeat;background-image:linear-gradient(var(--ck),var(--ck)),linear-gradient(var(--ck),var(--ck)),linear-gradient(var(--ck),var(--ck)),linear-gradient(var(--ck),var(--ck));background-size:16px 1.5px;background-position:8px 0,calc(100% - 8px) 0,8px 100%,calc(100% - 8px) 100%}
+.box{padding:20px;margin-top:16px}form{display:flex;gap:10px;margin-top:18px}input{flex:1;min-width:0;height:52px;padding:0 16px;border-radius:11px;border:1px solid var(--bd);background:rgba(3,7,22,.9);color:var(--fg);font:500 15px JM,ui-monospace,monospace}
+input:focus{outline:2px solid var(--acc);outline-offset:1px}button{height:52px;padding:0 28px;border:0;border-radius:11px;background:linear-gradient(135deg,#38bdf8,#2563eb);color:#fff;font-weight:700;font-size:16px;cursor:pointer;box-shadow:0 0 24px rgba(56,189,248,.4)}
+pre{white-space:pre-wrap;word-break:break-word;padding:18px;margin:16px 0 0;font:15.5px/1.6 system-ui,sans-serif;border-color:rgba(56,189,248,.6)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}.two div{padding:15px 17px;border-radius:12px;border:1px solid rgba(56,189,248,.5);background:rgba(3,7,22,.72);font-size:14px;color:#d3e2f6}
+.two b{display:block;font:700 36px/1.1 SG,system-ui,sans-serif;color:#67e8f9;margin-bottom:5px}.two .y{border-color:rgba(251,191,36,.5)}.two .y b{color:#fcd34d}.box p{margin:8px 0}
+details{margin-top:16px;padding:15px 18px}summary{cursor:pointer;font-weight:600}details ul{padding-left:18px;margin:10px 0 0}li{margin:7px 0}
+.doc h1{font-size:30px}.doc h2{margin-top:30px}blockquote{margin:16px 0;padding:12px 16px;border:1px solid var(--bd);border-left:4px solid var(--acc);border-radius:12px;background:var(--panel)}
+@media (max-width:820px){.shell{display:block}.side{position:static;width:auto;height:auto;flex-direction:row;overflow-x:auto;padding:8px 12px;border-right:0;border-bottom:1px solid var(--bd);scrollbar-width:none}.side a{white-space:nowrap;padding:7px 11px;font-size:14px}.side svg,.side .sp,.fact{display:none}main{padding:22px 16px 46px}}
+@media (max-width:560px){h1{font-size:33px}form{flex-direction:column}input{flex:none;width:100%}button{width:100%}.two b{font-size:28px}.hero{gap:14px}.hero img{width:84px}.top small{display:none}}"""
+
+_I = lambda d: f'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>'
+MENU = {"en": ("Check a token", "The test", "How it works", "Telegram bot", "Open source", "Privacy", "Terms", "Facts only", "Public Solana data. Not advice and not a signal to buy."),
+        "ru": ("Проверить токен", "Тест", "Как это работает", "Бот в Telegram", "Открытый код", "Privacy", "Terms", "Только факты", "Публичные данные Solana. Не совет и не сигнал к покупке.")}
+
+
+def menu_html(lang="en", on="check"):
+    m = [html.escape(x) for x in MENU[lang]]; home = "/?lang=ru" if lang == "ru" else "/"
+    row = lambda key, href, icon, text: f'<a href="{href}"{" class=on" if key == on else ""}>{_I(icon)}{text}</a>'
+    return ('<nav class="side" aria-label="Sections">' + row("check", home, '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', m[0])
+            + row("test", home + "#test", '<path d="M4 19V5M4 19h16M8 15v-4M13 15V7M18 15v-2"/>', m[1]) + row("how", home + "#how", '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>', m[2])
+            + row("bot", "https://t.me/signal_check_sol_bot", '<path d="M21 4 3 11l6 2 2 6 3-4 5 4z"/>', m[3]) + row("src", "https://github.com/antEx808/signal", '<path d="m8 7-5 5 5 5M16 7l5 5-5 5"/>', m[4])
+            + row("/privacy", "/privacy", '<path d="M12 3 5 6v6c0 4 3 7 7 9 4-2 7-5 7-9V6z"/>', m[5]) + row("/terms", "/terms", '<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>', m[6])
+            + f'<span class="sp"></span><div class="fact"><b>{m[7]}</b>{m[8]}</div></nav>')
+
+
+TOP = '<header class="top"><a class="logo" href="/"><img src="/emblem.webp" alt="">SIGNAL <i>check</i></a><small>by Zone808</small></header>'
+
 PAGE = """<!doctype html><html lang="{lang}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>SIGNAL check</title><link rel="icon" href="/icon.png">
 <meta name="description" content="Free pump.fun token check from public Solana data: creator history, funding chain, path to graduation, early buyers.">
 <meta property="og:title" content="SIGNAL check — pump.fun token facts"><meta property="og:type" content="website">
 <meta property="og:description" content="Creator history, funding chain, path to graduation and early buyers, from public Solana data. Not advice.">
-<meta property="og:image" content="https://signalcheck.duckdns.org/icon.png"><meta name="twitter:card" content="summary">
-<style>
-:root{{--bg:#0f1115;--card:#181b22;--fg:#e8e8ea;--mut:#9aa0aa;--acc:#7cc4ff;--bd:#2a2f3a}}
-@media (prefers-color-scheme: light){{:root{{--bg:#f6f7f9;--card:#fff;--fg:#15171c;--mut:#5b6270;--acc:#0a66c2;--bd:#dde1e7}}}}
-body{{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}}
-main{{max-width:640px;margin:0 auto;padding:24px 16px}}
-h1{{font-size:22px;margin:0 0 4px}} p.sub{{color:var(--mut);margin:0 0 20px}}
-form{{display:flex;gap:8px}} input{{flex:1;min-width:0;padding:12px;border-radius:10px;border:1px solid var(--bd);
-background:var(--card);color:var(--fg);font-size:15px}}
-button{{padding:12px 16px;border:0;border-radius:10px;background:var(--acc);color:#000;font-weight:600;font-size:15px}}
-pre{{white-space:pre-wrap;word-break:break-word;background:var(--card);border:1px solid var(--bd);border-radius:12px;
-padding:16px;margin-top:20px;font:15px/1.55 system-ui,sans-serif}}
-.note{{color:var(--mut);font-size:13px;margin-top:24px}}
-details{{margin-top:24px;background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 16px}}
-summary{{cursor:pointer;font-weight:600}} details ul{{padding-left:18px;margin:8px 0 0}} details li{{margin:6px 0}}
-</style></head><body><main>
-<h1>SIGNAL check</h1><p class="sub">{sub}</p>
-<form method="get" action="/"><input name="mint" placeholder="{ph}" value="{mint}" autocomplete="off">
+<meta property="og:image" content="https://signalcheck.duckdns.org/og.jpg"><meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#04091a"><style>{style}</style></head><body>{top}<div class="shell">{menu}<main>
+<div class="hero"><div><p class="k">pump.fun · Solana</p><h1>SIGNAL <i>check</i></h1><p class="sub">{sub}</p></div><img src="/emblem.webp" alt="" width="150" height="182"></div>
+<form method="get" action="/"><input name="mint" placeholder="{ph}" aria-label="{ph}" value="{mint}" autocomplete="off" spellcheck="false">
 <input type="hidden" name="lang" value="{lang}"><button type="submit">{btn}</button></form>{card}
+{test}
 {how}
 <p class="note">{disclaimer}</p>
-<p class="note"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/antEx808/signal">Open source</a> · <a href="https://t.me/signal_check_sol_bot">Telegram bot</a></p></main></body></html>"""
+<p class="note"><a href="/privacy">Privacy</a> · <a href="/terms">Terms</a> · <a href="https://github.com/antEx808/signal">Open source</a> · <a href="https://t.me/signal_check_sol_bot">Telegram bot</a> · <a href="https://x.com/KenigWhales">X</a></p></main></div></body></html>"""
+
+# the registered test, 15-28 December 2026; the numbers are in research/RESULTS_flags_2026-12.md and are not computed here
+REPORT = "https://github.com/antEx808/signal/blob/main/research/RESULTS_flags_2026-12.md"
+TEST = {"en": ("We tested our own warnings", "of launches by serial creators left the pump.fun curve within 48 hours", "of all the other launches",
+               "520,695 launches, 15–28 December 2026, addresses ending in “pump”. The rules were published before the test. Serial creator: 3 or more other launches by the same wallet in the 48 hours before, none of which had left the curve. It was wrong for 15.8% of the tokens that did leave.",
+               "Our second warning, hidden funding, failed the test. We published that too.", "Read the results"),
+        "ru": ("Мы проверили собственные предупреждения", "запусков серийных создателей вышли с кривой pump.fun за 48 часов", "всех остальных запусков",
+               "520 695 запусков, 15–28 декабря 2026, адреса на «pump». Правила опубликованы до теста. Серийный создатель: 3 и больше других запусков того же кошелька за 48 часов до этого, и ни один не вышел с кривой. Признак ошибся для 15.8% токенов, которые вышли.",
+               "Второе предупреждение, скрытое финансирование, тест не прошло. Это мы тоже опубликовали.", "Читать итоги")}
+
+
+def test_html(lang="en"):
+    h, a, b, t, f, r = (html.escape(x) for x in TEST[lang])
+    return f'<section class="box" id="test"><h2>{h}</h2><div class="two"><div class="y"><b>0.53%</b>{a}</div><div><b>2.88%</b>{b}</div></div><p class="note">{t}</p><p>{f} <a href="{REPORT}">{r} →</a></p></section>'
 
 
 class Limits:
@@ -101,18 +145,13 @@ HOW = {"en": ("How it works", [
 def how_html(lang="en"):
     title, items = HOW[lang]
     lis = "".join(f"<li>{html.escape(x)}</li>" for x in items)
-    return f"<details><summary>{html.escape(title)}</summary><ul>{lis}</ul></details>"
+    return f"<div id=\"how\"></div><details><summary>{html.escape(title)}</summary><ul>{lis}</ul></details>"
 
 
 DOC_PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{title} · SIGNAL check</title><link rel="icon" href="/icon.png">
-<style>:root{{color-scheme:light dark;--bg:#f6f7f9;--fg:#15181d;--mut:#5b6470;--card:#fff;--bd:#dde1e6;--acc:#0b63c5}}
-@media (prefers-color-scheme:dark){{:root{{--bg:#0f1216;--fg:#e8ebef;--mut:#9aa4b1;--card:#171b21;--bd:#2a3038;--acc:#5aa2ff}}}}
-body{{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}}
-main{{max-width:720px;margin:0 auto;padding:24px 16px 48px;overflow-wrap:anywhere}} a{{color:var(--acc)}} h1{{font-size:26px}} h2{{font-size:19px;margin-top:28px}}
-blockquote{{margin:16px 0;padding:12px 16px;background:var(--card);border:1px solid var(--bd);border-left:4px solid var(--acc);border-radius:8px}}
-li{{margin:6px 0}} .back{{font-size:14px}}</style></head><body><main><p class="back"><a href="/">← SIGNAL check</a></p>
-{body}</main></body></html>"""
+<style>{style}</style></head><body>{top}<div class="shell">{menu}<main class="doc">
+{body}</main></div></body></html>"""
 _DOCS = {"/privacy": "PRIVACY.md", "/terms": "TERMS.md"}
 
 
@@ -151,13 +190,13 @@ def doc_page(path):
     try: md = open(p, encoding="utf-8").read()
     except OSError: return None
     title = md.splitlines()[0].lstrip("# ").strip()
-    return DOC_PAGE.format(title=html.escape(title), body=md_to_html(md))
+    return DOC_PAGE.format(style=STYLE, top=TOP, menu=menu_html("en", path), title=html.escape(title), body=md_to_html(md))
 
 
 def render(mint_text, card_text, lang="en"):
     u = UI[lang]
     card = f"<pre>{html.escape(card_text)}</pre>" if card_text else ""
-    return PAGE.format(mint=html.escape(mint_text or ""), card=card, how=how_html(lang), disclaimer=html.escape(TEXT[lang]["disclaimer"]),
+    return PAGE.format(style=STYLE, top=TOP, menu=menu_html(lang), test=test_html(lang), mint=html.escape(mint_text or ""), card=card, how=how_html(lang), disclaimer=html.escape(TEXT[lang]["disclaimer"]),
                        lang=lang, sub=html.escape(u["sub"]), ph=html.escape(u["ph"]), btn=html.escape(u["btn"]))
 
 
@@ -202,10 +241,16 @@ def api_answer(query, ip, checker, limits, log=print):
     return 200, {"mint": mint, "facts": facts, "card": render_card(facts, "en", disclaimer=False), "note": API_NOTE}
 
 
-try:
-    ICON = open(os.path.join(os.path.dirname(__file__), "icon.png"), "rb").read()
-except OSError:
-    ICON = b""
+def _asset(name):
+    try:
+        with open(os.path.join(os.path.dirname(__file__), name), "rb") as f: return f.read()
+    except OSError:
+        return b""
+
+
+ICON = _asset("icon.png")
+STATIC = {"/icon.png": (ICON, "image/png"), "/favicon.ico": (ICON, "image/png"), "/emblem.webp": (_asset("emblem.webp"), "image/webp"), "/bg.jpg": (_asset("bg.jpg"), "image/jpeg"), "/og.jpg": (_asset("og.jpg"), "image/jpeg"),
+          "/sg.woff2": (_asset("sg.woff2"), "font/woff2"), "/jbm.woff2": (_asset("jbm.woff2"), "font/woff2")}
 
 
 def _client_ip(h):
@@ -233,10 +278,10 @@ def serve(checker, port=8080, log=print, grads_every=600):
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers(); self.wfile.write(data); return
-            if u.path in ("/icon.png", "/favicon.ico"):
-                data = ICON
+            if u.path in STATIC:
+                data, ctype = STATIC[u.path]
                 self.send_response(200 if data else 404)
-                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Type", ctype)
                 self.send_header("Cache-Control", "public, max-age=86400")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers(); self.wfile.write(data); return

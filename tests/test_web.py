@@ -66,3 +66,10 @@ def test_policy_pages_render():
     assert "<h1>Privacy</h1>" in pr and "10 seconds" in pr and "<strong>" in pr
     assert "<blockquote>" in te and "not financial" in te and "<ol>" in te
     assert doc_page("/nope") is None
+
+
+def test_tested_numbers_and_static_files():
+    from src.web.server import STATIC, render
+    en = render("", "", "en")
+    assert "0.53%" in en and "2.88%" in en and "RESULTS_flags_2026-12.md" in en and "failed the test" in en and "prefers-color-scheme" not in en
+    assert all(data for data, _ in STATIC.values())
