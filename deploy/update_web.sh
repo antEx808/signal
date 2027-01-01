@@ -5,12 +5,18 @@ set -u
 DIR="${APP_DIR:-/root/annwn}"; SVC="${WEB_SERVICE:-annwn-web}"; W="$DIR/src/web"; OLD="$DIR/../web.before-dark"
 OLD_SHA=506a3b24160cf45fda48ad678827b84f14aa9b7c79d3bb31a2bfbeb3fddc5415
 FILES="server.py icon.png bg.jpg og.jpg emblem.webp sg.woff2 jbm.woff2 FONTS-LICENSE.txt"
+# Right after a start the main page waits for the first read of the chain, so the check asks a page that needs no data, for up to 90 s.
 page_ok() {
-  sleep 3; systemctl is-active --quiet "$SVC" || return 1
-  local pid port; pid=$(systemctl show -p MainPID --value "$SVC"); port=$(ss -ltnp | grep "pid=$pid," | grep -o '127.0.0.1:[0-9]*' | head -1)
-  [ -n "$port" ] && curl -fsS -m 10 "http://$port/" | grep -q "SIGNAL"
+  local i port
+  for i in $(seq 1 30); do
+    sleep 3
+    for port in $(ss -ltnH 2>/dev/null | awk '{print $4}' | grep -oE '(127\.0\.0\.1|0\.0\.0\.0|\*):[0-9]+$' | grep -oE '[0-9]+$' | sort -u); do
+      curl -fsS -m 5 "http://127.0.0.1:$port/privacy" 2>/dev/null | grep -q "$1" && return 0
+    done
+  done
+  systemctl status "$SVC" --no-pager -n 5 | tail -7 | cut -c1-160; return 1
 }
-undo() { cp "$OLD"/* "$W"/ && systemctl restart "$SVC"; page_ok && echo "OLD PAGE IS BACK" || echo "CHECK $SVC"; }
+undo() { cp "$OLD"/* "$W"/ && systemctl restart "$SVC"; page_ok "SIGNAL check" && echo "OLD PAGE IS BACK" || echo "CHECK $SVC"; }
 [ "${1:-}" = undo ] && { undo; exit; }
 C="${1:?commit}"; T=$(mktemp -d); cd "$T" || exit 1
 for f in $FILES; do curl -fsS -m 60 -o "$f" "https://raw.githubusercontent.com/antEx808/signal/$C/src/web/$f" || { echo "DOWNLOAD FAILED: $f. Nothing changed"; exit 1; }; done
@@ -19,4 +25,5 @@ python3 -m py_compile server.py || { echo "BAD CODE. Nothing changed"; exit 1; }
 if [ "$(sha256sum < "$W/server.py" | cut -c1-64)" != "$OLD_SHA" ] && ! cmp -s server.py "$W/server.py"; then echo "THE SERVER HAS ITS OWN VERSION. Nothing changed"; exit 1; fi
 [ -d "$OLD" ] || { mkdir -p "$OLD" && cp "$W"/*.py "$W"/icon.png "$OLD"/; } || exit 1
 cp $FILES "$W"/ && systemctl restart "$SVC"
-if page_ok; then echo DONE; else echo "PAGE DID NOT START, going back"; undo; fi
+echo "waiting for the page, up to 90 s"
+if page_ok "emblem.webp"; then echo DONE; else echo "PAGE DID NOT START, going back"; undo; fi
